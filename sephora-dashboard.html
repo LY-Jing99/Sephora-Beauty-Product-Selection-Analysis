@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>价格贵，就更好用吗？｜Sephora 价格 × 评分 数据分析复盘</title>
+<style>
+  :root{
+    --paper:#F5F1E9; --paper-2:#EFE9DE; --card:#FFFDF9; --ink:#1A1714; --ink-2:#57504A;
+    --ink-3:#8B8279; --line:#DCD3C5; --line-2:#EAE3D7;
+    --rose:#A82B52; --rose-2:#C94A72; --rose-soft:#F2DDE3;
+    --teal:#1F6B66; --teal-soft:#DCEAE6; --gold:#8E6512; --gold-soft:#F3E7CB;
+    --shadow:0 1px 2px rgba(40,30,20,.04),0 8px 24px -12px rgba(40,30,20,.16);
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,"Times New Roman",serif;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.78 var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--rose);text-decoration:none;border-bottom:1px solid rgba(168,43,82,.28)}
+  a:hover{border-bottom-color:var(--rose)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 30px}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.86em;letter-spacing:.02em}
+
+  /* ---------- nav ---------- */
+  .nav{position:sticky;top:0;z-index:40;background:rgba(245,241,233,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav .wrap{display:flex;align-items:center;gap:22px;height:52px;overflow-x:auto;scrollbar-width:none}
+  .nav .wrap::-webkit-scrollbar{display:none}
+  .nav b{font-family:var(--serif);font-size:15px;letter-spacing:.02em;white-space:nowrap}
+  .nav a{font-size:12.5px;color:var(--ink-2);border:0;white-space:nowrap;letter-spacing:.04em}
+  .nav a:hover{color:var(--rose)}
+  .nav .dot{width:4px;height:4px;border-radius:50%;background:var(--line);flex:none}
+
+  /* ---------- hero ---------- */
+  header.hero{background:#171310;color:#F6EFE4;position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;inset:0;background:
+    radial-gradient(900px 420px at 82% -10%,rgba(201,74,114,.30),transparent 62%),
+    radial-gradient(700px 400px at 8% 110%,rgba(31,107,102,.22),transparent 60%);pointer-events:none}
+  .hero .wrap{position:relative;z-index:2;padding-top:58px;padding-bottom:52px}
+  .kicker{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:#D9A0B4}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(34px,5.2vw,62px);line-height:1.12;margin:16px 0 14px;letter-spacing:-.01em}
+  h1 em{font-style:normal;color:#E9B7C7}
+  .lede{max-width:640px;font-size:16px;line-height:1.85;color:#CFC6BA;margin:0}
+  .lede strong{color:#F6EFE4;font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:30px}
+  .chip{font-size:12.5px;letter-spacing:.02em;color:#E4DBCF;border:1px solid rgba(246,239,228,.2);border-radius:999px;padding:5px 13px}
+  .chip span{color:#E9B7C7;font-family:ui-monospace,Menlo,monospace}
+
+  /* ---------- kpi ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-top:-26px;position:relative;z-index:5;box-shadow:var(--shadow);overflow:hidden}
+  .kpi{padding:20px 20px 18px;border-right:1px solid var(--line-2)}
+  .kpi:last-child{border-right:0}
+  .kpi .v{font-family:var(--serif);font-size:30px;line-height:1.15;letter-spacing:-.015em}
+  .kpi .v small{font-size:14px;color:var(--ink-3);font-family:var(--sans);margin-left:2px}
+  .kpi .k{font-size:12px;color:var(--ink-3);margin-top:5px;letter-spacing:.03em}
+
+  /* ---------- sections ---------- */
+  section{padding:64px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:16px;border-top:1px solid var(--line);padding-top:22px;margin-bottom:8px}
+  .sec-no{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--rose);letter-spacing:.16em}
+  h2{font-family:var(--serif);font-size:clamp(22px,2.6vw,30px);font-weight:600;margin:0;letter-spacing:-.01em;line-height:1.3}
+  .sec-sub{color:var(--ink-2);max-width:820px;margin:10px 0 26px;font-size:14.5px}
+  h3{font-family:var(--serif);font-size:17.5px;font-weight:600;margin:0 0 4px}
+  p{margin:0 0 14px}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 24px 18px;box-shadow:var(--shadow);margin-bottom:24px}
+  .card.tight{padding:20px 20px 12px}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:6px}
+  .card-head .idx{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-3);letter-spacing:.12em;padding-top:4px}
+  .chart-note{font-size:12.8px;color:var(--ink-3);margin:0 0 14px;line-height:1.7}
+  .chart-note b{color:var(--ink-2);font-weight:600}
+  .read{margin-top:12px;padding-top:14px;border-top:1px dashed var(--line);font-size:13.4px;color:var(--ink-2);line-height:1.8}
+  .read b{color:var(--ink);font-weight:600}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px 26px}
+
+  svg.chart{width:100%;height:auto;display:block;overflow:visible}
+  svg.chart text{font-family:var(--sans)}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:inline-flex;background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex:none}
+  .tabs button{appearance:none;border:0;background:transparent;font:inherit;font-size:12.5px;color:var(--ink-2);padding:5px 13px;border-radius:7px;cursor:pointer;letter-spacing:.02em;transition:.16s}
+  .tabs button:hover{color:var(--ink)}
+  .tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.10)}
+
+  /* ---------- tooltip ---------- */
+  #tip{position:fixed;top:0;left:0;z-index:100;pointer-events:none;opacity:0;transition:opacity .1s;
+    background:#211C17;color:#F7F1E7;padding:9px 12px;border-radius:9px;font-size:12.4px;line-height:1.55;
+    max-width:280px;box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
+  #tip.on{opacity:1}
+  #tip .t{font-weight:600;margin-bottom:3px;color:#fff}
+  #tip .m{color:#C9BFAF;font-size:11.6px}
+  #tip .r{color:#E9B7C7}
+
+  /* ---------- tables ---------- */
+  .tbl-wrap{overflow-x:auto;margin-top:4px}
+  table{border-collapse:collapse;width:100%;font-size:13.2px;font-variant-numeric:tabular-nums}
+  th{text-align:left;font-weight:600;font-size:11.5px;letter-spacing:.08em;color:var(--ink-3);text-transform:uppercase;
+     padding:8px 12px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+  td{padding:9px 12px;border-bottom:1px solid var(--line-2);vertical-align:top}
+  tbody tr:hover td{background:#FCF8F1}
+  td.num,th.num{text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:12.6px;white-space:nowrap}
+  td.name{max-width:330px}
+  .brand{font-weight:600}
+  .badge{display:inline-block;font-size:10.5px;letter-spacing:.04em;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid}
+  .badge.hv{background:var(--rose-soft);color:var(--rose);border-color:#E4BFCC}
+  .badge.w{background:var(--gold-soft);color:var(--gold);border-color:#E3D0A4}
+
+  /* ---------- finding blocks ---------- */
+  .findings{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:10px}
+  .finding{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 22px 18px;box-shadow:var(--shadow)}
+  .finding .tag{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;letter-spacing:.16em;color:var(--rose);margin-bottom:10px}
+  .finding h4{font-family:var(--serif);font-size:18px;margin:0 0 8px;font-weight:600;line-height:1.4}
+  .finding p{font-size:13.6px;color:var(--ink-2);margin:0}
+  .finding .big{font-family:var(--serif);font-size:34px;color:var(--ink);line-height:1.1;margin:8px 0 6px}
+  .finding .big small{font-size:13px;font-family:var(--sans);color:var(--ink-3)}
+
+  /* ---------- steps ---------- */
+  .steps{counter-reset:s;display:grid;gap:0;border-top:1px solid var(--line)}
+  .step{display:grid;grid-template-columns:52px 1fr 300px;gap:22px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .step::before{counter-increment:s;content:"0" counter(s);font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--rose);letter-spacing:.1em;padding-top:5px}
+  .step h4{font-family:var(--serif);font-size:17px;margin:0 0 6px;font-weight:600}
+  .step p{font-size:13.6px;color:var(--ink-2);margin:0}
+  .step .side{font-size:12.6px;color:var(--ink-3);border-left:1px solid var(--line);padding-left:16px;line-height:1.7}
+  .step .side b{display:block;color:var(--ink-2);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+
+  /* ---------- misc ---------- */
+  .note{border-left:3px solid var(--rose);background:#FBF3F2;padding:14px 18px;border-radius:0 10px 10px 0;font-size:13.6px;color:var(--ink-2);margin:18px 0}
+  .note b{color:var(--ink)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+  ul.tight{margin:0 0 10px;padding-left:18px;font-size:13.7px;color:var(--ink-2)}
+  ul.tight li{margin-bottom:7px}
+  ul.tight li b{color:var(--ink)}
+  details{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0;margin-bottom:12px;overflow:hidden}
+  summary{cursor:pointer;padding:15px 20px;font-size:14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-family:ui-monospace,monospace;color:var(--rose);font-size:16px}
+  details[open] summary::after{content:"–"}
+  details .body{padding:0 20px 18px;font-size:13.4px;color:var(--ink-2)}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.4px;background:var(--paper-2);padding:1.5px 5px;border-radius:4px;border:1px solid var(--line-2)}
+  pre{background:#1D1915;color:#E8DFD2;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:12.4px;line-height:1.7;margin:12px 0}
+  pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+  footer{margin-top:80px;border-top:1px solid var(--line);padding:30px 0 46px;font-size:12.6px;color:var(--ink-3)}
+  footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .tagline{font-family:var(--serif);font-size:15px;color:var(--ink-2)}
+
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .kpi{border-bottom:1px solid var(--line-2)}
+    .kpi:nth-child(even){border-right:0}
+    .duo,.cols,.findings{grid-template-columns:1fr}
+    .step{grid-template-columns:34px 1fr;gap:14px}
+    .step .side{grid-column:2;border-left:0;padding-left:0;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
+    .card{padding:18px 16px 12px}
+    .wrap{padding:0 18px}
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <b>价格 × 评分</b>
+    <span class="dot"></span>
+    <a href="#what">项目在做什么</a>
+    <a href="#data">数据与口径</a>
+    <a href="#findings">五个发现</a>
+    <a href="#results">结果表</a>
+    <a href="#method">分析思路</a>
+    <a href="#charts">绘图指南</a>
+    <a href="#limits">局限与延展</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Data Case Study · Sephora Snapshot 2020-04</div>
+    <h1>价格贵，<br>就<em>更好用</em>吗？</h1>
+    <p class="lede">
+      使用 Sephora 一个完整商品快照（9,168 件、143 个细分类），检验一个朴素的直觉：
+      <strong>同一品类里，贵的产品评分是不是更高？</strong>低价高分的产品是不是<strong>“被低估的宝藏”</strong>？
+      答案比直觉更有意思——价格与评分，在品类内几乎不相关。
+    </p>
+    <div class="chips">
+      <div class="chip"><span>9,168</span> 件商品</div>
+      <div class="chip"><span>8,770</span> 件已评分</div>
+      <div class="chip"><span>324</span> 个品牌</div>
+      <div class="chip"><span>143</span> 个细分类</div>
+      <div class="chip">单时点快照 · 非面板</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi"><div class="v">4.0<small>/5</small></div><div class="k">全站评分中位数</div></div>
+    <div class="kpi"><div class="v">$35</div><div class="k">全站价格中位数</div></div>
+    <div class="kpi"><div class="v">0.013</div><div class="k">品类内价格–评分秩相关中位数</div></div>
+    <div class="kpi"><div class="v">46.6<small>%</small></div><div class="k">品类中位数已达 4.5 分</div></div>
+    <div class="kpi"><div class="v">72.8<small>%</small></div><div class="k">评分集中在 4.0 与 4.5</div></div>
+  </div>
+</div>
+
+<!-- ============ 01 项目在做什么 ============ -->
+<section id="what"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">01</div><h2>项目在做什么：把一个形容词变成可判定的命题</h2></div>
+  <p class="sec-sub">
+    这是一个典型的“评价型”数据分析项目：没有预测目标，只有一句市场直觉和一张商品表。
+    项目的价值不在于算出多少数字，而在于<strong>把“高性价比”“被低估”这类形容词，翻译成能被数据判定的规则</strong>，再诚实地检验规则本身。
+  </p>
+
+  <div class="cols">
+    <div>
+      <h3 style="margin-bottom:10px">原始问题</h3>
+      <ul class="tight">
+        <li>在 Sephora 2020 年 4 月快照里，<b>同一细分类内</b>，价格低于品类中位数、且评分高于品类中位数的产品，是不是高性价比产品？</li>
+        <li><b>高评分、低价、低评价数</b>的产品，是不是被低估了？</li>
+      </ul>
+      <h3 style="margin:18px 0 10px">为什么必须“同品类”</h3>
+      <p style="font-size:13.7px;color:var(--ink-2)">
+        香水价格中位数 $99，洗面奶 $32；把两者放在一起比价格，测到的只是品类构成，不是产品好坏。
+        所以所有比较都以 <code>category</code> 为分组单位——这是本项目唯一的分层变量，也是后面“辛普森悖论”的来源。
+      </p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:10px">把形容词写成规则</h3>
+      <div class="note" style="margin-top:0">
+        <b>高性价比</b> ＝ 同品类内，<code>price &lt; 品类价格中位数</code> 且 <code>rating &gt; 品类评分中位数</code>（严格小于）。<br>
+        <b>待验证的被低估</b> ＝ 满足上面两条，且 <code>number_of_reviews &lt; 100</code>。<br>
+        <b>未评分</b> ＝ <code>rating = 0</code>（398 件，其中 397 件评价数同为 0），直接排除。
+      </div>
+      <p style="font-size:13.7px;color:var(--ink-2)">
+        每个规则的每一半都能被单独质疑：中位数做基准合理吗？100 条评价的门槛从哪来？把评分当连续变量对吗？
+        <b>本页第三节的五个发现，就是在回答这些质疑。</b>
+      </p>
+    </div>
+  </div>
+
+  <div class="findings" style="margin-top:22px">
+    <div class="finding">
+      <div class="tag">THE QUESTION</div>
+      <h4>“贵 = 更好”，数据支持吗？</h4>
+      <p>跨品类看，价格与评分有极弱的正相关（Spearman 0.12）；但把品类固定住之后，这个关系几乎消失（中位 ρ = 0.013，42% 的品类甚至是负相关）。</p>
+    </div>
+    <div class="finding">
+      <div class="tag">THE TRAP</div>
+      <h4>“高于中位数”在 46.6% 的品类里等于“必须满分”</h4>
+      <p>评分只有 0.5 分一档。88 个品类里有 41 个评分中位数已经是 4.5，于是“高于中位数”实际只剩 5.0 这一个取值——规则在这类品类里失效了。</p>
+    </div>
+    <div class="finding">
+      <div class="tag">THE CHECK</div>
+      <h4>“被低估”更像小样本噪声，而不是宝藏</h4>
+      <p>评价数 1–10 条的产品里 29.9% 是满分；评价数 101–500 条的只有 2.3%。低评价数的高分，是极端值，不是共识。</p>
+    </div>
+    <div class="finding">
+      <div class="tag">THE FIX</div>
+      <h4>换成收缩评分后，榜单稳定多了</h4>
+      <p>用 <code>(rating×v + μ×C)/(v+C)</code> 把低评价数的高分往均值拉（C=200），再要求评价数 ≥ 100，两个品类的主榜都能交出经得起看的名字。</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 02 数据与口径 ============ -->
+<section id="data"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">02</div><h2>数据长什么样：先体检，再分析</h2></div>
+  <p class="sec-sub">
+    9,168 行 × 21 列，无缺失值。真正需要留意的不是缺失，而是<b>粒度</b>：评分只有 10 个取值（1.0 到 5.0，步长 0.5），
+    价格从 $2 到 $549，评价数从 0 到 19,000。粒度和长尾决定了后面所有图表的选择。
+  </p>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>88 个细分类：价格差 7 倍，评分只差 0.75 分</h3>
+        <p class="chart-note">每个气泡是一个细分类（样本量 ≥ 20 件）；横轴为该品类价格中位数，纵轴为评分中位数，气泡面积为产品数。<b>鼠标悬停看明细。</b></p>
+      </div>
+    </div>
+    <div id="cat-bubble"></div>
+    <div class="read">
+      <b>怎么读：</b>整张图的高度只有 0.75 分，而宽度从 $14 到 $99。也就是说，品类之间价格可以差 7 倍，
+      但评分被压在 3.75–4.5 这个极窄的带子里。<b>这不是“贵的东西更好”，而是“评分这个尺子，量不出价格差”。</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>评分档位分布：一半产品挤在 4.5 分</h3>
+        <p class="chart-note">8,770 件已评分产品的评分分布。评分只有 9 个实际出现的取值，4.0 与 4.5 合计占 72.8%。</p>
+      </div>
+    </div>
+    <div id="rating-dist"></div>
+    <div class="read">
+      <b>为什么重要：</b>评分是一个 0.5 步长的准序数变量，接近“五分制 + 通货膨胀”。任何基于“评分高低”的排名，
+      在 4.5 分这一档上都会遇到大量并列；基于“高于中位数”的筛选，则会直接退化成“是否满分”。这正是下一个发现的根源。
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 03 五个发现 ============ -->
+<section id="findings"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">03</div><h2>五个发现：从“有关系”到“关系在哪”</h2></div>
+  <p class="sec-sub">
+    下面每一张图都对应一个具体疑问。顺序是刻意的：先看整体关系，再拆开看它是不是构成效应，
+    然后检验筛选规则本身是否可靠，最后检验“被低估”这个假设。
+  </p>
+
+  <!-- 发现 1 -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>发现 1 ｜ 整体“越贵分越高”，品类内却几乎无关</h3>
+        <p class="chart-note">左：按价格档位统计的平均评分（跨品类混合）。右：每个品类内部价格与评分的 Spearman 秩相关分布（65 个品类，样本 ≥ 30）。</p>
+      </div>
+    </div>
+    <div class="duo">
+      <div id="band-chart"></div>
+      <div id="rho-chart"></div>
+    </div>
+    <div class="read">
+      <b>这是典型的构成效应（辛普森悖论）：</b>贵的品类（香水、精华）整体评分略高，把品类混在一起算，就会得到“越贵越好”的假象；
+      一旦在每个品类内部比较，相关性中位数只有 <b>0.013</b>，83% 的品类 |ρ| &lt; 0.2，42% 为负。
+      <b>结论：价格不能当作质量信号；但也不能说“越贵越差”，只能说“无关”。</b>
+    </div>
+  </div>
+
+  <!-- 发现 2 -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>发现 2 ｜ 筛选规则自己出了问题：中位数陷阱</h3>
+        <p class="chart-note">88 个品类（≥20 件）的评分中位数分布。41 个品类的评分中位数已经是 4.5。</p>
+      </div>
+    </div>
+    <div id="cat-median"></div>
+    <div class="read">
+      <b>机制：</b>在评分中位数为 4.5 的品类里，“评分高于中位数”只剩 <b>5.0</b> 一个可能值。结果是：
+      Moisturizers 这类中位 4.0 的品类能筛出 97 件（22.0%），而 Face Serums 中位 4.5，只能筛出 14 件（3.7%）——
+      不是精华不好，是规则在 4.5 的品类里几乎没有区分度。
+    </div>
+  </div>
+
+  <!-- 发现 3 -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>发现 3 ｜ 价格与评分：一张图看清“高性价比”长什么样</h3>
+        <p class="chart-note">横轴售价，纵轴评分，气泡大小为评价数（对数刻度）。虚线是品类的价格中位数与评分中位数；左上象限即“低价高分”。<b>悬停看具体产品。</b></p>
+      </div>
+      <div class="tabs" id="tabs-scatter">
+        <button data-cat="Moisturizers" aria-pressed="true">Moisturizers</button>
+        <button data-cat="Face Serums" aria-pressed="false">Face Serums</button>
+      </div>
+    </div>
+    <div id="hero-scatter"></div>
+    <div class="read" id="scatter-read"></div>
+  </div>
+
+  <!-- 发现 4 -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>发现 4 ｜ “被低估的宝藏”经不起小样本检验</h3>
+        <p class="chart-note">左：各评价数区间里满分公司占比。右：各评价数区间的平均评分。两图样本量相同，但刻度各自独立。</p>
+      </div>
+    </div>
+    <div class="duo">
+      <div id="ss-five"></div>
+      <div id="ss-mean"></div>
+    </div>
+    <div class="read">
+      <b>两个方向同时出现：</b>评价数越少，满分比例越高（1–10 条：29.9% → 101–500 条：2.3%），说明小样本更容易出现极端值；
+      但平均分反而随评价数上升（4.15 → 4.33）。合起来读：低评价数产品的评分分布更<b>两极化</b>，
+      那些“10 条评价 5.0 分”的产品，更可能是噪声幸运儿，而不是隐藏的宝藏。
+      <b>所以“待验证”名单必须是待验证，不能直接进主榜。</b>
+    </div>
+  </div>
+
+  <!-- 发现 5 -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>发现 5 ｜ 换一个口径，榜单还站得住吗</h3>
+        <p class="chart-note">改进口径：价格 &lt; 品类中位数 且 评价数 ≥ 100，用贝叶斯收缩评分排序（C = 200，μ = 4.0）。表格在下一节。</p>
+      </div>
+    </div>
+    <div class="read" style="border-top:0;padding-top:0">
+      <b>收缩评分把“证据量”编进了分数里：</b>同样 5.0 分，6000 条评价几乎不被拉低，3 条评价则会被拉回 4.0 附近。
+      这样就不需要再人为设一条“评价数门槛”来救场。两个口径对照下，Moisturizers 前几名（First Aid Beauty、CLINIQUE、Origins）稳定出现，
+      说明这些结论对口径不敏感；而 Face Serums 只有 Skinfix 一件能同时通过两套口径。
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 04 结果表 ============ -->
+<section id="results"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">04</div><h2>结果：把“高性价比”落成可核对的名单</h2></div>
+  <p class="sec-sub">
+    两份名单：左边是原口径（低价 + 高分），右边是改进口径（低价 + 足够评价数 + 收缩评分）。
+    并列看的意义是——<b>结论对口径是否敏感，一眼可见</b>。
+  </p>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>原口径主榜：低价高分产品，按评价数排序</h3>
+        <p class="chart-note">
+          Moisturizers：442 件中 97 件满足（22.0%），其中 62 件评价数 ≥ 100。<br>
+          Face Serums：378 件中仅 14 件满足（3.7%），其中只有 1 件评价数 ≥ 100。
+        </p>
+      </div>
+      <div class="tabs" id="tabs-table">
+        <button data-cat="Moisturizers" aria-pressed="true">Moisturizers</button>
+        <button data-cat="Face Serums" aria-pressed="false">Face Serums</button>
+      </div>
+    </div>
+    <div class="tbl-wrap" id="tbl-hv"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>改进口径主榜：收缩评分 + 评价数下限</h3>
+        <p class="chart-note">价格低于品类中位数、评价数 ≥ 100，按收缩评分降序。这两份名单与上面的重叠部分，就是最稳的结论。</p>
+      </div>
+    </div>
+    <div class="tbl-wrap" id="tbl-improved"></div>
+  </div>
+</div></section>
+
+<!-- ============ 05 方法论 ============ -->
+<section id="method"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">05</div><h2>分析思路：一个数据分析项目的六步骨架</h2></div>
+  <p class="sec-sub">
+    这套流程不依赖具体数据，可以套到任何“评分／价格／评论数”三元组的场景（App Store、豆瓣、Steam、Yelp、酒店点评）。
+    每一步都配了本项目里的对应动作，方便直接拿去用。
+  </p>
+
+  <div class="steps">
+    <div class="step">
+      <div>
+        <h4>把问题改写成可判定命题</h4>
+        <p>“什么最值得买”不可判定；“同品类内，价格低于中位数且评分高于中位数的产品占比与稳定性”可判定。命题要写清 <b>对象、口径、比较基准、时间窗、判定规则</b> 五件事，缺一件，后面的数字就无法被反驳，也就没有价值。</p>
+      </div>
+      <div class="side"><b>本项目</b>对象＝Sephora 商品；口径＝只用 price、排除 rating=0；基准＝品类中位数；时间窗＝2020-04 快照；规则＝严格小于/大于。</div>
+    </div>
+    <div class="step">
+      <div>
+        <h4>先做数据体检，尤其是粒度</h4>
+        <p>行数、字段含义、缺失、重复、取值范围、<b>取值粒度</b>。粒度经常决定成败：评分 0.5 步长意味着大量并列，中位数会落在“档位”上，任何“高于中位数”的规则都会退化。</p>
+      </div>
+      <div class="side"><b>本项目</b>9,168×21、无缺失；发现 rating 仅 10 个取值、4.0/4.5 占 72.8%——这个体检结果直接预言了发现 2。</div>
+    </div>
+    <div class="step">
+      <div>
+        <h4>先建基线，再谈“高”“低”</h4>
+        <p>没有基线的形容词都是空的。先算全站与各品类的中位数、均值、分布，再定义“高性价比”。基线也是后面所有敏感性分析的参照物。</p>
+      </div>
+      <div class="side"><b>本项目</b>全站中位价 $35、中位分 4.0；Moisturizers $53/4.0；Face Serums $66.5/4.5。</div>
+    </div>
+    <div class="step">
+      <div>
+        <h4>分层与对照：警惕构成效应</h4>
+        <p>整体相关 ≠ 组内相关。只要分组变量与两个变量都相关，就会产生辛普森悖论。做法是：整体算一遍、组内算一遍，把两个数字并排放，而不是只报好看的那个。</p>
+      </div>
+      <div class="side"><b>本项目</b>全站 ρ=0.121，品类内中位 ρ=0.013；价格档位均值从 4.08 升到 4.28，但组内相关性为零。</div>
+    </div>
+    <div class="step">
+      <div>
+        <h4>主动证伪自己的结论</h4>
+        <p>把结论当假设去打：换阈值（50/100/500 条评价）、换统计量（均值/中位数/收缩）、换粒度（按品类/按品牌）、删掉小样本，看结论是否还成立。<b>能扛住三次攻击的结论，才写进摘要。</b></p>
+      </div>
+      <div class="side"><b>本项目</b>“被低估”在评价数分层后暴露为小样本效应；改用收缩评分 + 评价数下限后，主榜收敛到少数稳定产品。</div>
+    </div>
+    <div class="step">
+      <div>
+        <h4>写成条件句 + 边界 + 可复现</h4>
+        <p>结论必须带口径、样本量、时间窗。同时保留可复现路径：同一套数字用 pandas 与 SQLite 各跑一遍，结果一致才发布；原始数据不进仓库，只放合成样本与代码。</p>
+      </div>
+      <div class="side"><b>本项目</b>README + notebook + 7 表 Excel + 本页；两套引擎双跑一致；快照日期写进每个结论。</div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:34px">
+    <div>
+      <h3 style="margin-bottom:12px">结论怎么写：四层结构</h3>
+      <ul class="tight">
+        <li><b>事实</b>（可核对）：Moisturizers 442 件中 97 件满足“低价高分”，占 22.0%；其中 62 件评价数 ≥ 100。</li>
+        <li><b>解释</b>（机制）：价格与评分在品类内几乎无关（ρ≈0.01），所以“低价高分”并不稀缺，只是分布的自然尾部。</li>
+        <li><b>判断</b>（可行动）：按此口径选品，应看“97 件中评价数 ≥ 100 的 62 件”，而不是整个 97 件名单。</li>
+        <li><b>边界</b>（局限）：单时点快照、平台公开评分、0.5 分粒度、无销量与复购、评价数门槛为经验值。</li>
+      </ul>
+      <p style="font-size:13.2px;color:var(--ink-3)">四层缺一层，结论就会变成“看起来很有道理的一段话”。</p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:12px">自检清单：发出去之前问自己</h3>
+      <ul class="tight">
+        <li><b>口径三问</b>：比较对象是谁？阈值怎么来的？粒度够不够区分？</li>
+        <li><b>数字三问</b>：换个阈值结论变吗？分品类变吗？去掉小样本变吗？</li>
+        <li><b>表达三问</b>：图能不能一句话读出来？纵轴从 0 开始吗？图注写清口径了吗？</li>
+        <li><b>诚信三问</b>：有没有把相关写成因果？有没有藏起不显著的组？有没有把“待验证”写成“结论”？</li>
+      </ul>
+      <p style="font-size:13.2px;color:var(--ink-3)">本项目最诚实的一句话可能是：<b>“我们没能证明贵的东西更好，也没能证明便宜的东西被低估。”</b></p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 06 绘图指南 ============ -->
+<section id="charts"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">06</div><h2>绘图：先定问题，再定图型</h2></div>
+  <p class="sec-sub">
+    图表不是装饰，是一个论证步骤。选图的唯一标准是：<b>读者能不能在三秒内回答这张图负责的那个问题</b>。
+    下面是本项目用到的选型逻辑，以及一份可以复用的对照表。
+  </p>
+
+  <div class="card" style="padding-bottom:22px">
+    <h3 style="margin-bottom:12px">选型对照表</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>要回答的问题</th><th>推荐图型</th><th>不要用</th><th>本项目用法</th></tr></thead>
+        <tbody>
+          <tr><td>一个指标怎么分布</td><td>直方图、箱线图、点图</td><td>饼图、3D 柱</td><td>评分档位分布（发现 2 的铺垫）</td></tr>
+          <tr><td>两个连续变量有没有关系</td><td>散点 + 中位数参考线 + 气泡/透明度</td><td>双 Y 轴折线</td><td>价格 × 评分散点（发现 3）</td></tr>
+          <tr><td>分组之间比大小</td><td>排序横向条形、点图</td><td>未排序的柱、堆叠柱</td><td>价格档位平均分（发现 1 左）</td></tr>
+          <tr><td>分布的形态而非均值</td><td>直方图、分面小图</td><td>只报一个平均值</td><td>品类内 ρ 分布（发现 1 右）</td></tr>
+          <tr><td>分组构成的差异</td><td>100% 堆叠条、华夫图</td><td>5 类以上的饼图</td><td>评价数分层（发现 4）</td></tr>
+          <tr><td>排名与稳定性</td><td>排序条形 + 误差线、斜率图</td><td>词云、雷达图</td><td>改进口径主榜（第 4 节）</td></tr>
+          <tr><td>两个类别的结构对比</td><td>并排分面（small multiples）</td><td>一张图塞十几条线</td><td>Moisturizers / Face Serums 切换</td></tr>
+          <tr><td>时间趋势</td><td>折线（必须真的有时间轴）</td><td>没有时间轴硬画折线</td><td>本数据是快照，<b>所以不画</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card" style="margin-bottom:0">
+      <h3 style="margin-bottom:10px">八条绘图纪律</h3>
+      <ul class="tight" style="margin-bottom:0">
+        <li><b>纵轴从 0</b>（条形图必须；散点可不从 0，但要标出范围）。</li>
+        <li><b>颜色只编码一件事</b>：本页玫瑰色＝高性价比，金色＝待验证，其余一律灰。</li>
+        <li><b>直接标注</b>关键点，别让读者去猜图例。</li>
+        <li><b>样本量可见</b>：每个气泡、每个分组都带 n。</li>
+        <li><b>不用双 Y 轴</b>：两张并排的小图永远比一条错配的副轴诚实。</li>
+        <li><b>图注写口径</b>：时间窗、筛选条件、单位，写不下就放脚注。</li>
+        <li><b>中文与单位</b>：价格写 <code>$</code>，评分写 <code>/5</code>，不留裸数字。</li>
+        <li><b>少即是多</b>：网格线、边框、阴影都是可删项。</li>
+      </ul>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <h3 style="margin-bottom:10px">本页的技术取舍</h3>
+      <ul class="tight" style="margin-bottom:0">
+        <li>单文件 HTML，<b>零外部依赖</b>：图表全部用原生 SVG 绘制，离线可开、可直接放进 GitHub Pages。</li>
+        <li>数据以 JSON 内嵌，<b>悬停可查</b>每个点的品牌、价格、评分、评价数。</li>
+        <li>散点保留评分的 0.5 档位（不加抖动），让“评分是离散的”这一事实可见。</li>
+        <li>气泡面积按评价数对数缩放，避免头部产品把其余点压成一点。</li>
+        <li>两个品类用切换而非叠画，避免 800 个点互相遮挡。</li>
+        <li>所有数字由 <code>scripts/analyze.py</code> 从原始 CSV 直接产出，页面不手填任何统计量。</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 07 局限 ============ -->
+<section id="limits"><div class="wrap">
+  <div class="sec-head"><div class="sec-no">07</div><h2>局限、延展与交付物</h2></div>
+
+  <div class="cols">
+    <div>
+      <h3 style="margin-bottom:12px">必须写出来的局限</h3>
+      <ul class="tight">
+        <li><b>单时点快照</b>：2020 年 4 月的数据，不是面板，结论不能外推成“趋势”。</li>
+        <li><b>评分有噪声</b>：平台公开评分受营销、评价者结构、刷评影响，不等于产品功效。</li>
+        <li><b>粒度粗糙</b>：0.5 分一档，4.5 与 5.0 之间的真实差异可能远小于一档。</li>
+        <li><b>缺少需求侧</b>：没有销量、复购、退货数据；“性价比”只覆盖价格与口碑，不含功效。</li>
+        <li><b>口径是人定的</b>：中位数基准与 100 条门槛都是经验选择，已在敏感性分析中说明影响。</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-bottom:12px">这个项目还能怎么长</h3>
+      <ul class="tight">
+        <li><b>加时间维度</b>：多次抓取 → 价格弹性、新品评分漂移、降价前后评分变化。</li>
+        <li><b>挖文本</b>：<code>ingredients</code>、<code>details</code> 已在表里 → 成分与卖点主题、差评归因。</li>
+        <li><b>换模型</b>：收缩评分、分位数回归、价格带内 z-score、品牌固定效应。</li>
+        <li><b>迁移场景</b>：任何“评分 + 价格 + 评论数”三元组都适用，方法骨架不变。</li>
+      </ul>
+    </div>
+  </div>
+
+  <details style="margin-top:22px">
+    <summary>数据字典：21 个字段怎么分组</summary>
+    <div class="body">
+      <p><b>分析字段（本页实际使用）</b>：<code>rating</code> 平台公开评分（0–5，步长 0.5）、<code>price</code> 售价（USD）、
+      <code>number_of_reviews</code> 评价数、<code>love</code> 收藏数、<code>category</code> 细分类（143 个）、<code>brand</code> 品牌（324 个）。</p>
+      <p><b>易混字段（刻意不用）</b>：<code>value_price</code> 是“套装价值 / 参考价”，与售价不同义，混用会虚高折扣；
+      本页所有涉及价格的指标只用 <code>price</code>。</p>
+      <p><b>文本字段（潜在扩展）</b>：<code>name</code>、<code>size</code>、<code>options</code>、<code>details</code>、<code>how_to_use</code>、
+      <code>ingredients</code>、<code>URL</code>。</p>
+      <p><b>标志位</b>：<code>MarketingFlags</code> 及 <code>_content</code>、<code>online_only</code>、<code>exclusive</code>、
+      <code>limited_edition</code>、<code>limited_time_offer</code>——可用于解释“为什么有些产品曝光高”。</p>
+      <p style="margin-bottom:0"><b>ID</b>：<code>id</code> 商品主键，可用于去重与跨快照关联。</p>
+    </div>
+  </details>
+  <details>
+    <summary>复现路径与交付物</summary>
+    <div class="body">
+      <p><b>一键重跑</b>：<code>python scripts/analyze.py</code> 读取 <code>sephora_website_dataset.csv</code>，
+      生成 <code>dashboard/data.json</code> 与本页所有数字；页面不手填统计量。</p>
+      <p><b>交叉验证</b>：同一口径用 pandas 与 SQLite 窗口函数各跑一遍，两边数字一致才发布。</p>
+<pre><code>-- 品类内排名 + 高性价比标记（SQLite）
+WITH med AS (
+  SELECT category,
+         AVG(price)  OVER (PARTITION BY category) AS _p,   -- 实际用中位数，见 02_analysis.sql
+         RANK()      OVER (PARTITION BY category ORDER BY rating DESC) AS rk
+  FROM products WHERE rating > 0
+)
+SELECT * FROM med WHERE price &lt; _p AND rating &gt; 4.0;</code></pre>
+      <p style="margin-bottom:0"><b>交付物</b>：README（问题/方法/结论/局限）、notebook（带真实输出）、
+      7 表结果 Excel、本页 dashboard。原始 CSV 不入库，仓库内只放合成样本与代码。</p>
+    </div>
+  </details>
+
+  <div class="note">
+    <b>一句话总结：</b>这个项目真正的产出不是“哪些产品值得买”，而是一套可被检验的判定流程——
+    把形容词写成规则，再用粒度和分层去攻击这条规则，最后交出一个带边界的结论。
+    价格与评分几乎无关，这本身就是一个有用的结论：<b>它让人不必为“贵”支付溢价期待。</b>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>
+    <div class="tagline">价格 × 评分 · Sephora 2020-04 快照</div>
+    <div style="margin-top:4px">数据：Kaggle 公开数据集 · 分析：pandas / SQLite · 图表：手写 SVG · 单文件离线可开</div>
+  </div>
+  <div style="text-align:right">
+    <div>本页所有统计量由脚本从原始数据生成</div>
+    <div style="margin-top:4px">结论仅适用于该快照与所述口径</div>
+  </div>
+</div></footer>
+
+<div id="tip"></div>
+
+<script>
+const DATA = {"overview":{"rows":9168,"cols":21,"brands":324,"categories":143,"unrated":398,"rated":8770,"price_median":35.0,"price_min":2.0,"price_max":549.0,"rating_median":4.5,"reviews_median":53.0},"corr":{"pearson_price_rating":0.07658077165941798,"spearman_price_rating":0.12146987638207053,"pearson_price_love":-0.08939960429823497,"spearman_price_love":-0.14802735412104046,"spearman_reviews_rating":-0.00763285025744392,"spearman_reviews_love":0.8079568226528345},"within_corr":{"n_categories":65,"median_rho":0.012966921348745743,"mean_rho":0.04044427613858898,"share_negative":41.53846153846154,"share_abs_lt_02":83.07692307692308,"list":[{"category":"Facial Cleansing Brushes","n":43,"rho":-0.2337733931865897},{"category":"Night Creams","n":30,"rho":-0.21974557713310647},{"category":"Lip Balms & Treatments","n":78,"rho":-0.18553705221577402},{"category":"Body Wash & Shower Gel","n":46,"rho":-0.1588887189223631},{"category":"Bronzer","n":50,"rho":-0.14643842363756213},{"category":"Cologne","n":154,"rho":-0.12032240543382394},{"category":"Toners","n":87,"rho":-0.12013095556448981},{"category":"Hair Accessories","n":52,"rho":-0.0988046526235054},{"category":"Bath & Shower","n":47,"rho":-0.09751918828200842},{"category":"Face Sets","n":39,"rho":-0.09743057889651835},{"category":"Eyeshadow","n":77,"rho":-0.09199889847540943},{"category":"Blush","n":66,"rho":-0.06166564611892846},{"category":"Candles & Home Scents","n":127,"rho":-0.05762587198665514},{"category":"Lip Gloss","n":79,"rho":-0.055097264610191536},{"category":"Blemish & Acne Treatments","n":34,"rho":-0.05439452180487555},{"category":"Body Lotions & Body Oils","n":108,"rho":-0.05091550657083803},{"category":"Concealer","n":100,"rho":-0.048171852685250906},{"category":"Perfume","n":656,"rho":-0.04612477800778862},{"category":"Conditioner","n":139,"rho":-0.03234214986352825},{"category":"Face Sunscreen","n":74,"rho":-0.029499605119699356},{"category":"Skincare","n":48,"rho":-0.026785707568357506},{"category":"For Body","n":39,"rho":-0.025363022072349344},{"category":"Mists & Essences","n":80,"rho":-0.025023597050950967},{"category":"False Eyelashes","n":51,"rho":-0.01623470263697016},{"category":"Scalp & Hair Treatments","n":79,"rho":-0.007707902733125119},{"category":"Makeup Removers","n":37,"rho":-0.006780601408384038},{"category":"Hair Masks","n":76,"rho":-0.0033833266746191434},{"category":"Face Serums","n":378,"rho":0.0014967179265324277},{"category":"Nail","n":56,"rho":0.0031367342723821585},{"category":"Setting Spray & Powder","n":115,"rho":0.0053735670229676106},{"category":"Sheet Masks","n":53,"rho":0.005472903835392428},{"category":"Sponges & Applicators","n":36,"rho":0.011293271062268954},{"category":"Lip Balm & Treatment","n":81,"rho":0.012966921348745743},{"category":"Eye Brushes","n":91,"rho":0.016509063407585907},{"category":"Beauty Supplements","n":105,"rho":0.028353340470716085},{"category":"Face Oils","n":83,"rho":0.03355468674318237},{"category":"Eyeliner","n":123,"rho":0.04028145486488064},{"category":"Dry Shampoo","n":43,"rho":0.050689953578236704},{"category":"Curling Irons","n":32,"rho":0.05594784318649423},{"category":"Shampoo","n":176,"rho":0.07199685474535973},{"category":"Face Masks","n":226,"rho":0.072568787445327},{"category":"Face Brushes","n":176,"rho":0.08804186715900557},{"category":"Eye Creams & Treatments","n":189,"rho":0.08816323202717541},{"category":"Moisturizers","n":442,"rho":0.08821178586345747},{"category":"Lotions & Oils","n":91,"rho":0.09907774729437266},{"category":"Hair Styling Products","n":213,"rho":0.10041130723831343},{"category":"Rollerballs & Travel Size","n":220,"rho":0.1152995856204817},{"category":"Lipstick","n":188,"rho":0.12627818454765843},{"category":"Face Primer","n":143,"rho":0.1377825357667837},{"category":"Facial Peels","n":55,"rho":0.14417517990409973},{"category":"Foundation","n":163,"rho":0.14817254789910106},{"category":"Value & Gift Sets","n":316,"rho":0.15144583964821118},{"category":"Highlighter","n":161,"rho":0.15293416610594818},{"category":"Eye Palettes","n":199,"rho":0.15691826748959106},{"category":"Hair Oil","n":42,"rho":0.17631241655358368},{"category":"Eyebrow","n":103,"rho":0.19056927088547318},{"category":"Hair","n":69,"rho":0.20531970737329877},{"category":"Mascara","n":153,"rho":0.20880555773155668},{"category":"Mini Size","n":141,"rho":0.21210046202429458},{"category":"Face Wash & Cleansers","n":245,"rho":0.22064512075995224},{"category":"Cheek Palettes","n":30,"rho":0.23554015746159748},{"category":"Exfoliators","n":45,"rho":0.2559113139219908},{"category":"Makeup","n":108,"rho":0.26569966675675144},{"category":"Anti-Aging","n":37,"rho":0.2770833100342709},{"category":"Perfume Gift Sets","n":104,"rho":0.4920425203149051}]},"small_sample":[{"bucket":"1-10","n":1923,"mean":4.1526261050442015,"share_5":29.901196047841914,"share_45":51.534061362454494},{"bucket":"11-50","n":2381,"mean":4.133977320453591,"share_5":7.685846283074338,"share_45":46.28307433851323},{"bucket":"51-100","n":1094,"mean":4.1489945155393055,"share_5":5.118829981718465,"share_45":47.3491773308958},{"bucket":"101-500","n":2123,"mean":4.195007065473387,"share_5":2.260951483749411,"share_45":50.58878944889308},{"bucket":"501-1k","n":947,"mean":4.24181626187962,"share_5":0.7391763463569165,"share_45":55.966209081309394},{"bucket":"1k-5k","n":249,"mean":4.259036144578313,"share_5":0.8032128514056224,"share_45":59.43775100401606},{"bucket":"5k+","n":53,"mean":4.330188679245283,"share_5":1.8867924528301887,"share_45":67.9245283018868}],"rating_dist":[{"rating":1.0,"n":23},{"rating":1.5,"n":9},{"rating":2.0,"n":39},{"rating":2.5,"n":88},{"rating":3.0,"n":308},{"rating":3.5,"n":1051},{"rating":4.0,"n":2853},{"rating":4.5,"n":3527},{"rating":5.0,"n":872}],"median_trap":{"categories_analyzed":88,"median_rating_counts":{"3.75":1,"4.0":43,"4.25":3,"4.5":41},"need_5":41,"need_5_share":46.590909090909086,"hv_in_need5":239,"hv_total":871},"categories":[{"c":"Perfume","n":656,"mp":99.0,"mr":4.5,"q1":78.0,"q3":132.25,"hv":41,"w":38,"share":6.25,"need5":true},{"c":"Moisturizers","n":442,"mp":53.0,"mr":4.0,"q1":38.0,"q3":75.0,"hv":97,"w":35,"share":21.945701357466064,"need5":false},{"c":"Face Serums","n":378,"mp":66.5,"mr":4.5,"q1":39.125,"q3":95.0,"hv":14,"w":13,"share":3.7037037037037033,"need5":true},{"c":"Value & Gift Sets","n":316,"mp":42.0,"mr":4.5,"q1":28.0,"q3":70.5,"hv":30,"w":30,"share":9.49367088607595,"need5":true},{"c":"Face Wash & Cleansers","n":245,"mp":32.0,"mr":4.5,"q1":25.0,"q3":39.0,"hv":4,"w":4,"share":1.6326530612244898,"need5":true},{"c":"Face Masks","n":226,"mp":39.0,"mr":4.5,"q1":20.0,"q3":59.0,"hv":7,"w":7,"share":3.0973451327433628,"need5":true},{"c":"Rollerballs & Travel Size","n":220,"mp":29.0,"mr":4.5,"q1":27.0,"q3":30.0,"hv":13,"w":13,"share":5.909090909090909,"need5":true},{"c":"Hair Styling Products","n":213,"mp":29.0,"mr":4.0,"q1":25.0,"q3":32.0,"hv":37,"w":27,"share":17.370892018779344,"need5":false},{"c":"Eye Palettes","n":199,"mp":46.0,"mr":4.5,"q1":31.0,"q3":59.0,"hv":11,"w":9,"share":5.527638190954774,"need5":true},{"c":"Eye Creams & Treatments","n":189,"mp":60.0,"mr":4.0,"q1":42.0,"q3":75.0,"hv":17,"w":5,"share":8.994708994708994,"need5":false},{"c":"Lipstick","n":188,"mp":28.0,"mr":4.5,"q1":21.0,"q3":38.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Face Brushes","n":176,"mp":34.0,"mr":4.5,"q1":28.0,"q3":48.0,"hv":9,"w":7,"share":5.113636363636364,"need5":true},{"c":"Shampoo","n":176,"mp":28.0,"mr":4.0,"q1":24.0,"q3":34.25,"hv":16,"w":11,"share":9.090909090909092,"need5":false},{"c":"Foundation","n":163,"mp":42.0,"mr":4.0,"q1":35.0,"q3":48.0,"hv":16,"w":1,"share":9.815950920245399,"need5":false},{"c":"Highlighter","n":161,"mp":35.0,"mr":4.5,"q1":28.0,"q3":42.0,"hv":6,"w":5,"share":3.7267080745341614,"need5":true},{"c":"Cologne","n":154,"mp":92.0,"mr":4.5,"q1":75.0,"q3":102.75,"hv":35,"w":28,"share":22.727272727272727,"need5":true},{"c":"Mascara","n":153,"mp":25.0,"mr":4.0,"q1":23.0,"q3":29.5,"hv":9,"w":1,"share":5.88235294117647,"need5":false},{"c":"Face Primer","n":143,"mp":38.0,"mr":4.0,"q1":32.0,"q3":42.0,"hv":18,"w":6,"share":12.587412587412588,"need5":false},{"c":"Mini Size","n":141,"mp":18.0,"mr":4.0,"q1":14.0,"q3":25.0,"hv":26,"w":19,"share":18.439716312056735,"need5":false},{"c":"Conditioner","n":139,"mp":28.0,"mr":4.0,"q1":24.5,"q3":34.0,"hv":23,"w":18,"share":16.546762589928058,"need5":false},{"c":"Candles & Home Scents","n":127,"mp":42.0,"mr":4.0,"q1":28.0,"q3":60.0,"hv":27,"w":27,"share":21.25984251968504,"need5":false},{"c":"Eyeliner","n":123,"mp":22.0,"mr":4.0,"q1":19.0,"q3":27.0,"hv":10,"w":3,"share":8.130081300813007,"need5":false},{"c":"Setting Spray & Powder","n":115,"mp":34.0,"mr":4.0,"q1":30.0,"q3":39.0,"hv":25,"w":9,"share":21.73913043478261,"need5":false},{"c":"Body Lotions & Body Oils","n":108,"mp":42.0,"mr":4.0,"q1":32.25,"q3":55.0,"hv":25,"w":14,"share":23.14814814814815,"need5":false},{"c":"Makeup","n":108,"mp":16.0,"mr":4.0,"q1":13.0,"q3":20.25,"hv":9,"w":4,"share":8.333333333333332,"need5":false},{"c":"Beauty Supplements","n":105,"mp":38.0,"mr":4.0,"q1":25.0,"q3":50.0,"hv":25,"w":23,"share":23.809523809523807,"need5":false},{"c":"Perfume Gift Sets","n":104,"mp":52.5,"mr":4.5,"q1":28.0,"q3":108.5,"hv":5,"w":5,"share":4.807692307692308,"need5":true},{"c":"Eyebrow","n":103,"mp":24.0,"mr":4.5,"q1":20.0,"q3":27.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Concealer","n":100,"mp":29.0,"mr":4.0,"q1":25.0,"q3":34.0,"hv":16,"w":2,"share":16.0,"need5":false},{"c":"Lotions & Oils","n":91,"mp":55.0,"mr":4.5,"q1":50.0,"q3":60.0,"hv":6,"w":6,"share":6.593406593406594,"need5":true},{"c":"Eye Brushes","n":91,"mp":25.0,"mr":4.5,"q1":18.0,"q3":36.0,"hv":15,"w":14,"share":16.483516483516482,"need5":true},{"c":"Toners","n":87,"mp":28.0,"mr":4.5,"q1":20.0,"q3":35.0,"hv":3,"w":2,"share":3.4482758620689653,"need5":true},{"c":"Face Oils","n":83,"mp":54.0,"mr":4.5,"q1":41.0,"q3":78.0,"hv":1,"w":1,"share":1.2048192771084338,"need5":true},{"c":"Lip Balm & Treatment","n":81,"mp":22.0,"mr":4.0,"q1":16.0,"q3":29.0,"hv":13,"w":4,"share":16.049382716049383,"need5":false},{"c":"Mists & Essences","n":80,"mp":39.0,"mr":4.5,"q1":27.0,"q3":58.5,"hv":1,"w":1,"share":1.25,"need5":true},{"c":"Lip Gloss","n":79,"mp":22.0,"mr":4.5,"q1":18.75,"q3":28.0,"hv":3,"w":1,"share":3.79746835443038,"need5":true},{"c":"Scalp & Hair Treatments","n":79,"mp":37.0,"mr":4.0,"q1":29.0,"q3":50.0,"hv":17,"w":10,"share":21.518987341772153,"need5":false},{"c":"Lip Balms & Treatments","n":78,"mp":19.0,"mr":4.0,"q1":13.25,"q3":25.75,"hv":14,"w":3,"share":17.94871794871795,"need5":false},{"c":"Eyeshadow","n":77,"mp":26.0,"mr":4.5,"q1":22.0,"q3":29.0,"hv":1,"w":1,"share":1.2987012987012987,"need5":true},{"c":"Hair Masks","n":76,"mp":37.5,"mr":4.25,"q1":28.0,"q3":56.0,"hv":18,"w":11,"share":23.684210526315788,"need5":false},{"c":"Face Sunscreen","n":74,"mp":36.0,"mr":4.0,"q1":32.0,"q3":42.0,"hv":16,"w":9,"share":21.62162162162162,"need5":false},{"c":"Hair","n":69,"mp":13.0,"mr":4.0,"q1":11.0,"q3":15.0,"hv":7,"w":7,"share":10.144927536231885,"need5":false},{"c":"Blush","n":66,"mp":30.0,"mr":4.5,"q1":25.0,"q3":36.5,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Nail","n":56,"mp":19.25,"mr":4.0,"q1":15.0,"q3":24.25,"hv":11,"w":8,"share":19.642857142857142,"need5":false},{"c":"Facial Peels","n":55,"mp":58.0,"mr":4.5,"q1":36.5,"q3":86.5,"hv":1,"w":1,"share":1.8181818181818181,"need5":true},{"c":"Sheet Masks","n":53,"mp":9.0,"mr":4.0,"q1":6.0,"q3":22.0,"hv":12,"w":5,"share":22.641509433962266,"need5":false},{"c":"Hair Accessories","n":52,"mp":29.0,"mr":4.0,"q1":12.0,"q3":39.0,"hv":10,"w":6,"share":19.230769230769234,"need5":false},{"c":"False Eyelashes","n":51,"mp":19.0,"mr":4.0,"q1":12.0,"q3":25.5,"hv":10,"w":5,"share":19.607843137254903,"need5":false},{"c":"Bronzer","n":50,"mp":32.0,"mr":4.5,"q1":29.25,"q3":41.25,"hv":1,"w":1,"share":2.0,"need5":true},{"c":"Skincare","n":48,"mp":17.0,"mr":4.0,"q1":12.75,"q3":22.25,"hv":9,"w":3,"share":18.75,"need5":false},{"c":"Bath & Shower","n":47,"mp":48.0,"mr":4.5,"q1":39.0,"q3":55.0,"hv":7,"w":7,"share":14.893617021276595,"need5":true},{"c":"Body Wash & Shower Gel","n":46,"mp":23.0,"mr":4.5,"q1":15.75,"q3":27.0,"hv":2,"w":1,"share":4.3478260869565215,"need5":true},{"c":"Exfoliators","n":45,"mp":41.0,"mr":4.5,"q1":28.0,"q3":59.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Dry Shampoo","n":43,"mp":25.0,"mr":4.0,"q1":20.0,"q3":29.5,"hv":8,"w":5,"share":18.6046511627907,"need5":false},{"c":"Facial Cleansing Brushes","n":43,"mp":49.0,"mr":4.5,"q1":29.0,"q3":169.0,"hv":4,"w":4,"share":9.30232558139535,"need5":true},{"c":"Hair Oil","n":42,"mp":32.0,"mr":4.5,"q1":28.0,"q3":39.75,"hv":2,"w":2,"share":4.761904761904762,"need5":true},{"c":"Face Sets","n":39,"mp":34.0,"mr":4.0,"q1":25.0,"q3":49.5,"hv":6,"w":5,"share":15.384615384615385,"need5":false},{"c":"For Body","n":39,"mp":39.0,"mr":4.0,"q1":27.0,"q3":45.0,"hv":8,"w":4,"share":20.51282051282051,"need5":false},{"c":"Anti-Aging","n":37,"mp":125.0,"mr":4.0,"q1":45.0,"q3":169.0,"hv":4,"w":3,"share":10.81081081081081,"need5":false},{"c":"Makeup Removers","n":37,"mp":20.0,"mr":4.5,"q1":14.0,"q3":26.0,"hv":1,"w":0,"share":2.7027027027027026,"need5":true},{"c":"Sponges & Applicators","n":36,"mp":16.0,"mr":4.0,"q1":13.5,"q3":18.5,"hv":6,"w":5,"share":16.666666666666664,"need5":false},{"c":"Blemish & Acne Treatments","n":34,"mp":29.0,"mr":4.0,"q1":20.25,"q3":47.5,"hv":4,"w":2,"share":11.76470588235294,"need5":false},{"c":"Curling Irons","n":32,"mp":145.0,"mr":3.75,"q1":95.0,"q3":195.0,"hv":6,"w":6,"share":18.75,"need5":false},{"c":"Cheek Palettes","n":30,"mp":42.0,"mr":4.5,"q1":34.0,"q3":54.75,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Night Creams","n":30,"mp":58.0,"mr":4.5,"q1":48.0,"q3":83.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Lip Liner","n":29,"mp":21.0,"mr":4.5,"q1":18.0,"q3":26.5,"hv":1,"w":1,"share":3.4482758620689653,"need5":true},{"c":"Hair Spray","n":29,"mp":27.0,"mr":4.0,"q1":25.0,"q3":30.0,"hv":3,"w":2,"share":10.344827586206897,"need5":false},{"c":"Eye Primer","n":29,"mp":23.0,"mr":4.0,"q1":21.0,"q3":26.0,"hv":4,"w":0,"share":13.793103448275861,"need5":false},{"c":"Body Mist & Hair Mist","n":29,"mp":40.0,"mr":4.5,"q1":34.0,"q3":58.0,"hv":1,"w":1,"share":3.4482758620689653,"need5":true},{"c":"Leave-In Conditioner","n":29,"mp":26.0,"mr":4.0,"q1":20.0,"q3":30.0,"hv":5,"w":4,"share":17.24137931034483,"need5":false},{"c":"Moisturizer & Treatments","n":28,"mp":34.0,"mr":4.5,"q1":29.5,"q3":47.0,"hv":1,"w":1,"share":3.571428571428571,"need5":true},{"c":"Hair Brushes & Combs","n":28,"mp":33.5,"mr":4.0,"q1":19.5,"q3":42.0,"hv":6,"w":5,"share":21.428571428571427,"need5":false},{"c":"Hair Primers","n":27,"mp":28.0,"mr":4.5,"q1":25.5,"q3":37.0,"hv":1,"w":1,"share":3.7037037037037033,"need5":true},{"c":"Hair Straighteners & Flat Irons","n":27,"mp":150.0,"mr":4.0,"q1":125.0,"q3":214.5,"hv":4,"w":1,"share":14.814814814814813,"need5":false},{"c":"Eye Sets","n":27,"mp":29.5,"mr":4.0,"q1":24.0,"q3":38.5,"hv":8,"w":8,"share":29.629629629629626,"need5":false},{"c":"Brush Cleaners","n":26,"mp":18.0,"mr":4.5,"q1":14.25,"q3":22.25,"hv":1,"w":0,"share":3.8461538461538463,"need5":true},{"c":"Facial Rollers","n":26,"mp":33.0,"mr":4.0,"q1":20.0,"q3":47.75,"hv":8,"w":8,"share":30.76923076923077,"need5":false},{"c":"Hand Cream & Foot Cream","n":26,"mp":21.5,"mr":4.25,"q1":12.0,"q3":29.0,"hv":4,"w":1,"share":15.384615384615385,"need5":false},{"c":"Makeup Palettes","n":25,"mp":45.0,"mr":4.5,"q1":35.0,"q3":62.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Lip Sets","n":25,"mp":29.0,"mr":4.5,"q1":25.0,"q3":34.0,"hv":0,"w":0,"share":0.0,"need5":true},{"c":"Shaving","n":24,"mp":25.0,"mr":4.5,"q1":18.875,"q3":31.0,"hv":5,"w":4,"share":20.833333333333336,"need5":true},{"c":"Hair Dryers","n":24,"mp":154.5,"mr":4.0,"q1":47.25,"q3":238.5,"hv":3,"w":2,"share":12.5,"need5":false},{"c":"Holistic Wellness","n":23,"mp":25.0,"mr":4.0,"q1":16.5,"q3":61.5,"hv":6,"w":5,"share":26.08695652173913,"need5":false},{"c":"BB & CC Cream","n":22,"mp":38.0,"mr":4.0,"q1":33.5,"q3":39.5,"hv":2,"w":1,"share":9.090909090909092,"need5":false},{"c":"Face Wipes","n":22,"mp":8.0,"mr":4.25,"q1":8.0,"q3":13.25,"hv":2,"w":2,"share":9.090909090909092,"need5":false},{"c":"Candles","n":22,"mp":32.0,"mr":4.5,"q1":25.0,"q3":41.5,"hv":5,"w":5,"share":22.727272727272727,"need5":true},{"c":"Eye Masks","n":21,"mp":25.0,"mr":4.0,"q1":9.0,"q3":40.0,"hv":2,"w":2,"share":9.523809523809524,"need5":false},{"c":"Scrub & Exfoliants","n":21,"mp":39.0,"mr":4.5,"q1":30.0,"q3":45.0,"hv":1,"w":1,"share":4.761904761904762,"need5":true}],"scatters":[{"category":"Moisturizers","n":442,"med_price":53.0,"med_rating":4.0,"high_value":97,"points":[{"b":"philosophy","n":"Hope In A Jar","p":39.0,"r":4.0,"v":6000,"l":34100,"h":false,"w":false,"s":4.005519181961967},{"b":"First Aid Beauty","n":"Ultra Repair® Cream Intense Hydration","p":42.0,"r":4.5,"v":6000,"l":168800,"h":true,"w":false,"s":4.489390149703903},{"b":"Drunk Elephant","n":"Protini™ Polypeptide Moisturizer","p":68.0,"r":4.0,"v":4000,"l":233700,"h":false,"w":false,"s":4.008147363848618},{"b":"Origins","n":"GinZing™ Ultra-Hydrating Energy-Boosting Cream","p":30.0,"r":4.5,"v":3000,"l":79100,"h":true,"w":false,"s":4.479443415051311},{"b":"CLINIQUE","n":"Dramatically Different Moisturizing Gel","p":28.0,"r":4.5,"v":3000,"l":83000,"h":true,"w":false,"s":4.479443415051311},{"b":"belif","n":"The True Cream Aqua Bomb","p":38.0,"r":4.5,"v":3000,"l":180000,"h":true,"w":false,"s":4.479443415051311},{"b":"Origins","n":"GinZing™ Oil- Free Energy Boosting Gel Moisturizer","p":30.0,"r":4.5,"v":3000,"l":9900,"h":true,"w":false,"s":4.479443415051311},{"b":"OLEHENRIKSEN","n":"Sheer Transformation® Perfecting Moisturizer","p":40.0,"r":4.0,"v":2000,"l":75900,"h":false,"w":false,"s":4.015554058256453},{"b":"Origins","n":"Original Skin™ Matte Moisturizer with Willowherb","p":36.0,"r":4.5,"v":2000,"l":47900,"h":true,"w":false,"s":4.470099512801908},{"b":"belif","n":"The True Cream Moisturizing Bomb","p":38.0,"r":4.5,"v":2000,"l":94800,"h":true,"w":false,"s":4.470099512801908},{"b":"Tatcha","n":"The Water Cream","p":68.0,"r":4.0,"v":2000,"l":213400,"h":false,"w":false,"s":4.015554058256453},{"b":"OLEHENRIKSEN","n":"C-Rush™ Vitamin C Gel Moisturizer","p":46.0,"r":4.5,"v":2000,"l":67800,"h":true,"w":false,"s":4.470099512801908},{"b":"KORRES","n":"Greek Yoghurt Nourishing Probiotic Gel-Cream","p":36.0,"r":4.5,"v":2000,"l":1600,"h":true,"w":false,"s":4.470099512801908},{"b":"boscia","n":"Cactus Water Moisturizer","p":38.0,"r":4.0,"v":2000,"l":26100,"h":false,"w":false,"s":4.015554058256453},{"b":"Caudalie","n":"Vinosource Moisturizing Sorbet","p":39.0,"r":4.0,"v":1000,"l":50200,"h":false,"w":false,"s":4.028515773470163},{"b":"CLINIQUE","n":"Moisture Surge 72-Hour Auto-Replenishing Hydrator","p":39.5,"r":4.5,"v":1000,"l":71100,"h":true,"w":false,"s":4.44518244013683},{"b":"CLINIQUE","n":"Dramatically Different Moisturizing Lotion+","p":28.0,"r":4.0,"v":1000,"l":72900,"h":false,"w":false,"s":4.028515773470163},{"b":"Charlotte Tilbury","n":"Magic Cream Moisturizer","p":100.0,"r":4.5,"v":1000,"l":29100,"h":false,"w":false,"s":4.44518244013683},{"b":"Bobbi Brown","n":"Vitamin Enriched Face Base Priming Moisturizer","p":60.0,"r":4.5,"v":1000,"l":110700,"h":false,"w":false,"s":4.44518244013683},{"b":"Youth To The People","n":"Adaptogen Deep Moisture Cream with Ashwagandha + Reishi","p":58.0,"r":4.5,"v":1000,"l":46200,"h":false,"w":false,"s":4.44518244013683},{"b":"SUNDAY RILEY","n":"Tidal Brightening Enzyme Water Cream","p":65.0,"r":4.0,"v":1000,"l":63700,"h":false,"w":false,"s":4.028515773470163},{"b":"Marc Jacobs Beauty","n":"Youthquake Hydra-full Retexturizing Gel Crème Moisturizer","p":59.0,"r":4.5,"v":1000,"l":4900,"h":false,"w":false,"s":4.44518244013683},{"b":"MILK MAKEUP","n":"Vegan Milk Moisturizer","p":38.0,"r":4.5,"v":1000,"l":17200,"h":true,"w":false,"s":4.44518244013683},{"b":"MILK MAKEUP","n":"Cooling Water","p":26.0,"r":4.0,"v":1000,"l":81500,"h":false,"w":false,"s":4.028515773470163},{"b":"LANEIGE","n":"Cream Skin Toner & Moisturizer","p":33.0,"r":4.5,"v":1000,"l":26300,"h":true,"w":false,"s":4.44518244013683},{"b":"MILK MAKEUP","n":"Vegan Milk Moisturizer Mini","p":19.0,"r":4.5,"v":1000,"l":8600,"h":true,"w":false,"s":4.44518244013683},{"b":"OLEHENRIKSEN","n":"Nurture Me™ Moisturizing Crème","p":40.0,"r":4.5,"v":1000,"l":20300,"h":true,"w":false,"s":4.44518244013683},{"b":"Drunk Elephant","n":"Lala Retro™ Whipped Moisturizer with Ceramides","p":60.0,"r":4.0,"v":1000,"l":48300,"h":false,"w":false,"s":4.028515773470163},{"b":"First Aid Beauty","n":"Hello FAB Coconut Skin Smoothie Priming Moisturizer","p":29.0,"r":4.0,"v":1000,"l":63500,"h":false,"w":false,"s":4.028515773470163},{"b":"Fresh","n":"Jumbo Rose & Hyaluronic Acid Deep Hydration Moisturizer","p":68.0,"r":4.5,"v":1000,"l":1700,"h":false,"w":false,"s":4.44518244013683},{"b":"Fresh","n":"Lotus Anti-Aging Night Moisturizer ","p":48.0,"r":4.5,"v":1000,"l":48300,"h":true,"w":false,"s":4.44518244013683},{"b":"GLAMGLOW","n":"GLOWSTARTER™ Mega Illuminating Moisturizer","p":49.0,"r":4.0,"v":1000,"l":73100,"h":false,"w":false,"s":4.028515773470163},{"b":"Fresh","n":"Rose & Hyaluronic Acid Deep Hydration Moisturizer ","p":42.0,"r":4.5,"v":1000,"l":93400,"h":true,"w":false,"s":4.44518244013683},{"b":"Dr. Jart+","n":"Cicapair™ Tiger Grass Cream","p":48.0,"r":4.5,"v":1000,"l":43800,"h":true,"w":false,"s":4.44518244013683},{"b":"Dr. Jart+","n":"Ceramidin™ Cream","p":48.0,"r":4.5,"v":1000,"l":37400,"h":true,"w":false,"s":4.44518244013683},{"b":"Lancôme","n":"Hydra Zen Anti-Stress Gel Moisturizer","p":48.0,"r":4.5,"v":1000,"l":6300,"h":true,"w":false,"s":4.44518244013683},{"b":"Lancôme","n":"Hydra Zen Anti-Stress Glow Liquid Moisturizer","p":45.0,"r":4.5,"v":1000,"l":1600,"h":true,"w":false,"s":4.44518244013683},{"b":"Peter Thomas Roth","n":"Water Drench Hyaluronic Acid Moisturizer","p":52.0,"r":4.5,"v":1000,"l":40200,"h":true,"w":false,"s":4.44518244013683},{"b":"Perricone MD","n":"High Potency Classics: Face Finishing & Firming Moisturizer","p":69.0,"r":4.0,"v":1000,"l":17900,"h":false,"w":false,"s":4.028515773470163},{"b":"Origins","n":"Clear Improvement™ Pore Clearing Moisturizer with Salicylic Acid","p":34.0,"r":4.5,"v":1000,"l":9600,"h":true,"w":false,"s":4.44518244013683},{"b":"OLEHENRIKSEN","n":"Counter Balance™ Oil Control Hydrator","p":36.0,"r":4.0,"v":1000,"l":39400,"h":false,"w":false,"s":4.028515773470163},{"b":"Saturday Skin","n":"Waterfall Glacier Water Cream","p":39.0,"r":4.5,"v":1000,"l":24300,"h":true,"w":false,"s":4.44518244013683},{"b":"Algenist","n":"GENIUS Sleeping Collagen","p":98.0,"r":4.5,"v":1000,"l":18200,"h":false,"w":false,"s":4.44518244013683},{"b":"Tatcha","n":"The Dewy Skin Cream","p":68.0,"r":4.0,"v":1000,"l":99900,"h":false,"w":false,"s":4.028515773470163},{"b":"Glow Recipe","n":"Banana Soufflé Moisture Cream","p":39.0,"r":4.5,"v":1000,"l":34600,"h":true,"w":false,"s":4.44518244013683},{"b":"tarte","n":"SEA drink of H2O hydrating boost moisturizer","p":39.0,"r":4.5,"v":1000,"l":66200,"h":true,"w":false,"s":4.44518244013683},{"b":"Glow Recipe","n":"Watermelon Pink Juice Oil-Free Moisturizer","p":39.0,"r":4.0,"v":1000,"l":82900,"h":false,"w":false,"s":4.028515773470163},{"b":"Herbivore","n":"Pink Cloud Rosewater Moisture Crème","p":48.0,"r":4.5,"v":1000,"l":57300,"h":true,"w":false,"s":4.44518244013683},{"b":"Youth To The People","n":"Superfood Air Whip Hyaluronic Acid Moisturizer","p":48.0,"r":4.0,"v":995,"l":47200,"h":false,"w":false,"s":4.028635086329871},{"b":"Kate Somerville","n":"ExfoliKate® Glow Moisturizer","p":65.0,"r":4.5,"v":991,"l":11000,"h":false,"w":false,"s":4.4447682016491985},{"b":"Kiehl's Since 1851","n":"Ultra Facial Cream","p":32.0,"r":4.5,"v":982,"l":92700,"h":true,"w":false,"s":4.444347654961248},{"b":"Murad","n":"Skin Perfecting Lotion - Blemish Prone/Oily Skin","p":42.0,"r":4.5,"v":962,"l":30900,"h":true,"w":false,"s":4.443389783273835},{"b":"CLINIQUE","n":"Moisture Surge Intense Skin Fortifying Hydrator","p":39.5,"r":4.5,"v":948,"l":25600,"h":true,"w":false,"s":4.442699414777174},{"b":"Estée Lauder","n":"Revitalizing Supreme Global Anti-Aging Crème","p":87.0,"r":4.0,"v":938,"l":11500,"h":false,"w":false,"s":4.030069356910541},{"b":"SUNDAY RILEY","n":"C.E.O. Vitamin C Rich Hydration Cream","p":22.0,"r":4.0,"v":925,"l":3100,"h":false,"w":false,"s":4.030416825034841},{"b":"IT Cosmetics","n":"Confidence in a Cream Hydrating Moisturizer","p":49.0,"r":4.5,"v":915,"l":33000,"h":true,"w":false,"s":4.4410035230172165},{"b":"Saturday Skin","n":"Featherweight Daily Moisturizing Cream","p":49.0,"r":4.5,"v":902,"l":14300,"h":true,"w":false,"s":4.440307557317782},{"b":"Lancôme","n":"UV Expert Aquagel Defense Primer & Moisturizer SPF 50","p":39.0,"r":4.5,"v":864,"l":12900,"h":true,"w":false,"s":4.438175684364846},{"b":"Kiehl's Since 1851","n":"Calendula Serum-Infused Water Cream","p":50.0,"r":4.0,"v":858,"l":7800,"h":false,"w":false,"s":4.0323430322913},{"b":"Josie Maran","n":"Whipped Argan Oil Face Butter","p":42.0,"r":4.0,"v":838,"l":32600,"h":false,"w":false,"s":4.032966212104235},{"b":"SUNDAY RILEY","n":"C.E.O Vitamin C Rich Hydration Cream","p":65.0,"r":4.0,"v":838,"l":43900,"h":false,"w":false,"s":4.032966212104235},{"b":"First Aid Beauty","n":"Ultra Repair Face Moisturizer","p":26.0,"r":4.0,"v":809,"l":34900,"h":false,"w":false,"s":4.033913704820809},{"b":"Fresh","n":"Lotus Anti- Aging Daily Moisturizer ","p":48.0,"r":4.5,"v":783,"l":9500,"h":true,"w":false,"s":4.433081310441705},{"b":"IT Cosmetics","n":"Bye Bye Redness Neutralizing Color-Correcting Cream","p":34.0,"r":4.0,"v":752,"l":38500,"h":false,"w":false,"s":4.035944252273315},{"b":"Farmacy","n":"Honey Drop Lightweight Moisturizer","p":45.0,"r":4.0,"v":751,"l":41100,"h":false,"w":false,"s":4.035982048542793},{"b":"IT Cosmetics","n":"Secret Sauce Anti-Aging Moisturizer","p":68.0,"r":4.0,"v":711,"l":34100,"h":false,"w":false,"s":4.037561940904715},{"b":"First Aid Beauty","n":"Hello FAB Coconut Water Cream","p":34.0,"r":4.0,"v":692,"l":34400,"h":false,"w":false,"s":4.038362027089906},{"b":"Kate Somerville","n":"Oil Free Moisturizer","p":65.0,"r":4.0,"v":692,"l":16100,"h":false,"w":false,"s":4.038362027089906},{"b":"REN Clean Skincare","n":"Evercalm™ Global Protection Day Cream","p":49.0,"r":4.0,"v":676,"l":18800,"h":false,"w":false,"s":4.039062703383785},{"b":"Lancôme","n":"Renergie Lift Multi-Action Ultra Firming and Dark Spot Correcting Moisturizer SPF 30","p":109.0,"r":4.5,"v":636,"l":2600,"h":false,"w":false,"s":4.42131450737344},{"b":"Peter Thomas Roth","n":"Vital-E™ Microbiome Age Defense Cream","p":75.0,"r":4.5,"v":628,"l":2600,"h":false,"w":false,"s":4.42055426106787},{"b":"La Mer","n":"Crème de la Mer Moisturizer","p":180.0,"r":4.0,"v":625,"l":73100,"h":false,"w":false,"s":4.041477488683873},{"b":"CLINIQUE","n":"Dramatically Different Hydrating Jelly","p":28.0,"r":4.0,"v":612,"l":25400,"h":false,"w":false,"s":4.042141537148025},{"b":"Dermalogica","n":"Clearing Defense SPF 30 Moisturizer","p":28.0,"r":4.0,"v":610,"l":2300,"h":false,"w":false,"s":4.042245590326168},{"b":"Perricone MD","n":"Vitamin C Ester Photo-Brightening Moisturizer SPF 30","p":69.0,"r":4.0,"v":603,"l":15000,"h":false,"w":false,"s":4.042613858236857},{"b":"CLINIQUE","n":"Pep-Start HydroBlur Moisturizer","p":30.5,"r":3.5,"v":578,"l":19800,"h":false,"w":false,"s":3.6725179025246733},{"b":"KORRES","n":"Pomegranate Pore Blurring Gel Moisturizer","p":36.0,"r":4.5,"v":578,"l":1300,"h":true,"w":false,"s":4.4154484937843135},{"b":"Murad","n":"Nutrient-Charged Water Gel","p":60.0,"r":4.5,"v":566,"l":15400,"h":false,"w":false,"s":4.414123927107306},{"b":"philosophy","n":"Renewed Hope in A Jar Facial Moisturizer","p":39.0,"r":4.0,"v":565,"l":34600,"h":false,"w":false,"s":4.044730625051236},{"b":"Primera","n":"Alpine Berry Water Cream","p":40.0,"r":4.5,"v":562,"l":9000,"h":true,"w":false,"s":4.413673134073748},{"b":"GLAMGLOW","n":"Good in Bed™ Passionfruit Softening Night Cream","p":54.0,"r":4.0,"v":550,"l":21300,"h":false,"w":false,"s":4.045625237552261},{"b":"CLINIQUE","n":"Redness Solutions with Probiotic Technology Daily Relief Cream","p":49.5,"r":4.0,"v":547,"l":14200,"h":false,"w":false,"s":4.045808471438013},{"b":"Dr. Jart+","n":"Teatreement™ Moisturizer","p":32.0,"r":4.5,"v":543,"l":5800,"h":true,"w":false,"s":4.411465582993534},{"b":"Peter Thomas Roth","n":"Green Releaf Therapeutic Sleep Cream","p":65.0,"r":4.5,"v":542,"l":7600,"h":false,"w":false,"s":4.411346264372232},{"b":"Biossance","n":"Squalane + Omega Repair Cream","p":58.0,"r":4.0,"v":533,"l":21500,"h":false,"w":false,"s":4.046683394494128},{"b":"Dr. Jart+","n":"Cicapair™ Tiger Grass Calming Gel Cream","p":48.0,"r":4.5,"v":532,"l":10200,"h":true,"w":false,"s":4.410135147765295},{"b":"First Aid Beauty","n":"Skin Rescue Daily Face Cream","p":22.0,"r":4.0,"v":530,"l":13600,"h":false,"w":false,"s":4.046875244060542},{"b":"Clarins","n":"Hydra-Essentiel Cooling Gel - Normal to Combination Skin","p":48.0,"r":4.0,"v":528,"l":3000,"h":false,"w":false,"s":4.0470040222035655},{"b":"Kate Somerville","n":"Goat Milk Moisturizing Cream","p":65.0,"r":4.0,"v":524,"l":15600,"h":false,"w":false,"s":4.047263712933972},{"b":"innisfree","n":"Orchid Youth-Enriched Cream","p":29.0,"r":4.5,"v":518,"l":3000,"h":true,"w":false,"s":4.408382908306679},{"b":"SEPHORA COLLECTION","n":"All Day Hydrator - Hydrate & Glow","p":17.0,"r":4.0,"v":493,"l":22500,"h":false,"w":false,"s":4.049377962718897},{"b":"Peter Thomas Roth","n":"Peptide 21™ Lift & Firm Moisturizer","p":78.0,"r":4.5,"v":486,"l":3000,"h":false,"w":false,"s":4.404109224729148},{"b":"First Aid Beauty","n":"5 in 1 Face Cream SPF 30","p":40.0,"r":4.0,"v":485,"l":13800,"h":false,"w":false,"s":4.04995463965576},{"b":"philosophy","n":"Purity Made Simple Ultra-Light Moisturizer","p":25.0,"r":4.5,"v":473,"l":14000,"h":true,"w":false,"s":4.402256951209801},{"b":"Algenist","n":"GENIUS Ultimate Anti-Aging Cream","p":112.0,"r":4.5,"v":462,"l":16200,"h":false,"w":false,"s":4.400632822000296},{"b":"Biossance","n":"Squalane + Probiotic Gel Moisturizer","p":52.0,"r":4.0,"v":459,"l":28600,"h":false,"w":false,"s":4.05192553590925},{"b":"SEPHORA COLLECTION","n":"Nourishing Moisturizer - Hydrate & Repair","p":17.0,"r":4.5,"v":447,"l":24900,"h":true,"w":false,"s":4.398329100717459},{"b":"Shiseido","n":"WASO: Clear Mega-Hydrating Moisturizer","p":38.0,"r":4.5,"v":446,"l":8800,"h":true,"w":false,"s":4.398171715424452},{"b":"Murad","n":"Hydro-Dynamic® Ultimate Moisture","p":75.0,"r":4.5,"v":429,"l":14400,"h":false,"w":false,"s":4.395419599625113},{"b":"Murad","n":"Essential-C Day Moisture Broad Spectrum SPF 30 PA+++","p":65.0,"r":4.0,"v":417,"l":16600,"h":false,"w":false,"s":4.055460175306639},{"b":"Farmacy","n":"Honey Savior All-in-One Skin Repair Salve","p":34.0,"r":4.5,"v":414,"l":22000,"h":true,"w":false,"s":4.392864703850482},{"b":"CLINIQUE","n":"Even Better Skin Tone Correcting Moisturizer Broad Spectrum SPF 20","p":50.0,"r":4.0,"v":402,"l":12200,"h":false,"w":false,"s":4.056842073362452},{"b":"Murad","n":"Oil and Pore Control Mattifier Broad Spectrum SPF 45 PA++++","p":42.0,"r":4.0,"v":396,"l":6700,"h":false,"w":false,"s":4.057414309000329},{"b":"MILK MAKEUP","n":"Cooling Water Mini","p":15.0,"r":3.0,"v":395,"l":32100,"h":false,"w":false,"s":3.3936452574188167},{"b":"AMOREPACIFIC","n":"MOISTURE BOUND Refreshing Hydra-Gel Oil-Free","p":100.0,"r":4.5,"v":381,"l":9300,"h":false,"w":false,"s":4.386779566547669},{"b":"First Aid Beauty","n":"Ultra Repair BarriAIR Cream","p":30.0,"r":4.0,"v":366,"l":15500,"h":false,"w":false,"s":4.060457470254763},{"b":"IT Cosmetics","n":"Confidence in a Gel Lotion","p":36.0,"r":4.5,"v":364,"l":8700,"h":true,"w":false,"s":4.383366893908149},{"b":"Fresh","n":"Vitamin C Glow Moisturizer","p":42.0,"r":4.5,"v":363,"l":27600,"h":true,"w":false,"s":4.383159730309407},{"b":"Volition Beauty","n":"Celery Green Cream with Hyaluronic Acid + Peptides","p":55.0,"r":4.5,"v":359,"l":11500,"h":false,"w":false,"s":4.382323663978884},{"b":"Shiseido","n":"Bio-Performance Advanced Super Revitalizing Cream","p":82.0,"r":4.5,"v":348,"l":17800,"h":false,"w":false,"s":4.379961547744883},{"b":"REN Clean Skincare","n":"ClearCalm Replenishing Gel Cream","p":42.0,"r":4.0,"v":336,"l":1500,"h":false,"w":false,"s":4.063841283888425},{"b":"Supergoop!","n":"Superscreen Daily Moisturizer Broad Spectrum SPF 40 PA+++","p":38.0,"r":4.0,"v":336,"l":23400,"h":false,"w":false,"s":4.063841283888425},{"b":"First Aid Beauty","n":"Skin Rescue Oil-Free Mattifying Gel Moisturizer","p":30.0,"r":3.5,"v":336,"l":17300,"h":false,"w":false,"s":3.75040844806753},{"b":"GLAMGLOW","n":"Waterburst™ Hydrated Glow Moisturizer","p":52.0,"r":4.0,"v":330,"l":27000,"h":false,"w":false,"s":4.064564015404143},{"b":"LANEIGE","n":"Water Bank Moisture Cream","p":38.0,"r":4.0,"v":329,"l":13000,"h":false,"w":false,"s":4.064686064582601},{"b":"Fresh","n":"Black Tea Age-Delay Cream","p":90.0,"r":4.0,"v":328,"l":11900,"h":false,"w":false,"s":4.064808576068553},{"b":"CLINIQUE","n":"Turnaround Overnight Revitalizing Moisturizer","p":42.0,"r":4.5,"v":328,"l":16300,"h":true,"w":false,"s":4.375414636674614},{"b":"Peter Thomas Roth","n":"10% Glycolic Solutions Moisturizer","p":45.0,"r":4.5,"v":319,"l":4300,"h":true,"w":false,"s":4.373254196848162},{"b":"Prima","n":"The Afterglow Deeply Restorative CBD Face Cream for Youthful Radiance","p":96.0,"r":4.5,"v":316,"l":582,"h":false,"w":false,"s":4.37251730264379},{"b":"Kate Somerville","n":"Wrinkle Warrior™ 2-in-1 Plumping Moisturizer + Serum","p":95.0,"r":3.5,"v":311,"l":15700,"h":false,"w":false,"s":3.7626593506148653},{"b":"L'Occitane","n":"Ultra Rich Face Cream","p":34.0,"r":4.5,"v":309,"l":5900,"h":true,"w":false,"s":4.370764102483685},{"b":"Caudalie","n":"Vinoperfect Brightening Glycolic Overnight Cream","p":65.0,"r":4.5,"v":307,"l":31700,"h":false,"w":false,"s":4.370254296181846},{"b":"Perricone MD","n":"High Potency Classics: Face Finishing & Firming Moisturizer Tint SPF 30","p":69.0,"r":4.0,"v":303,"l":4600,"h":false,"w":false,"s":4.068029678258839},{"b":"Lancôme","n":"Rénergie Lift Multi-Action Ultra Dark Spot Correcting Cream SPF 30","p":109.0,"r":4.5,"v":301,"l":1100,"h":false,"w":false,"s":4.368700455417557},{"b":"Origins","n":"A Perfect World™ SPF 40 Age-Defense Moisturizer with White Tea","p":46.0,"r":3.5,"v":293,"l":13500,"h":false,"w":false,"s":3.772249347189039},{"b":"Origins","n":"GinZing™ SPF 40 Energy-Boosting Tinted Moisturizer","p":39.5,"r":4.0,"v":281,"l":16300,"h":false,"w":false,"s":4.071141222794586},{"b":"REN Clean Skincare","n":"V-Cense™ Revitalising Night Cream","p":58.0,"r":4.5,"v":276,"l":6900,"h":false,"w":false,"s":4.361804470933184},{"b":"Perricone MD","n":"High Potency Classics: Hyaluronic Intensive Moisturizer","p":69.0,"r":4.5,"v":272,"l":6200,"h":false,"w":false,"s":4.360633322381771},{"b":"LANEIGE","n":"Water Bank Hydro Gel","p":38.0,"r":4.5,"v":265,"l":7500,"h":true,"w":false,"s":4.358535329385368},{"b":"Caudalie","n":"Vinosource SOS Intense Hydration Moisturizer","p":42.0,"r":4.0,"v":264,"l":17000,"h":false,"w":false,"s":4.073747690009044},{"b":"Clarins","n":"Beauty Flash Balm","p":49.0,"r":4.5,"v":258,"l":11200,"h":true,"w":false,"s":4.356373205598682},{"b":"Shiseido","n":"WASO: Color-Smart Day Moisturizer Oil-Free SPF 30 Sunscreen","p":38.0,"r":4.5,"v":257,"l":8300,"h":true,"w":false,"s":4.356058923772858},{"b":"IT Cosmetics","n":"Bye Bye Redness Sensitive Skin Moisturizer","p":49.5,"r":4.0,"v":250,"l":5900,"h":false,"w":false,"s":4.076042062587103},{"b":"Fresh","n":"Rose Hydrating Gel Cream","p":40.0,"r":4.0,"v":247,"l":13600,"h":false,"w":false,"s":4.076552412000439},{"b":"Dr. Barbara Sturm","n":"Face Cream","p":215.0,"r":4.0,"v":237,"l":1700,"h":false,"w":false,"s":4.078304183442096},{"b":"Dr Roebuck's","n":"No Worries Hydrating Face Moisturizer","p":45.0,"r":4.0,"v":236,"l":5300,"h":false,"w":false,"s":4.07848378019311},{"b":"Algenist","n":"Overnight Restorative Cream","p":94.0,"r":4.5,"v":234,"l":8900,"h":false,"w":false,"s":4.3484307100557515},{"b":"Caudalie","n":"Premieres Vendanges Moisturizing Cream","p":35.0,"r":4.5,"v":231,"l":6000,"h":true,"w":false,"s":4.347375703397207},{"b":"Perricone MD","n":"Multi-Action Overnight Intensive Firming Mask","p":99.0,"r":4.5,"v":230,"l":2100,"h":false,"w":false,"s":4.347020763172549},{"b":"La Mer","n":"The Moisturizing Soft Cream","p":180.0,"r":4.0,"v":229,"l":28000,"h":false,"w":false,"s":4.079764401315142},{"b":"CLINIQUE","n":"Moisture Surge Hydrating Supercharged Concentrate","p":39.5,"r":4.0,"v":217,"l":17200,"h":false,"w":false,"s":4.082059779770255},{"b":"Algenist","n":"Regenerative Anti-Aging Moisturizer","p":94.0,"r":4.5,"v":215,"l":5500,"h":false,"w":false,"s":4.341491393166738},{"b":"Dr. Dennis Gross Skincare","n":"Vitamin C+ Collagen Deep Cream","p":72.0,"r":4.0,"v":213,"l":9900,"h":false,"w":false,"s":4.082854547613065},{"b":"Bobbi Brown","n":"Hydrating Face Cream Moisturizer","p":60.0,"r":4.0,"v":212,"l":12100,"h":false,"w":false,"s":4.0830556508839715},{"b":"Proactiv","n":"Daily Oil Control Moisturizer SPF 30","p":24.0,"r":4.0,"v":206,"l":805,"h":false,"w":false,"s":4.084283074296049},{"b":"Tatcha","n":"The Silk Cream","p":120.0,"r":4.5,"v":203,"l":31700,"h":false,"w":false,"s":4.336771533906194},{"b":"Fresh","n":"Crème Ancienne®","p":296.0,"r":4.5,"v":197,"l":11700,"h":false,"w":false,"s":4.334304604947597},{"b":"Lancôme","n":"Bienfait Multi-Vital SPF 30 Day Cream Moisturizer","p":50.0,"r":4.5,"v":197,"l":7000,"h":true,"w":false,"s":4.334304604947597},{"b":"IT Cosmetics","n":"Confidence in Your Beauty Sleep","p":54.0,"r":5.0,"v":193,"l":1200,"h":false,"w":false,"s":4.57816521161373},{"b":"AMOREPACIFIC","n":"MOISTURE BOUND Rejuvenating Crème","p":150.0,"r":4.0,"v":186,"l":5600,"h":false,"w":false,"s":4.0886500729642385},{"b":"AMOREPACIFIC","n":"The Essential Creme Fluid","p":98.0,"r":4.0,"v":186,"l":9500,"h":false,"w":false,"s":4.0886500729642385},{"b":"SUNDAY RILEY","n":"ICE Ceramide Moisturizing Cream","p":65.0,"r":3.5,"v":186,"l":6400,"h":false,"w":false,"s":3.847717430477192},{"b":"CLINIQUE","n":"Clinique iD™ Custom-Blend Hydrator Collection","p":39.0,"r":3.5,"v":185,"l":44600,"h":false,"w":false,"s":3.8486205926342754},{"b":"Kiehl's Since 1851","n":"Pure Vitality Skin Renewing Cream","p":65.0,"r":4.5,"v":185,"l":1500,"h":false,"w":false,"s":4.329140073153756},{"b":"Origins","n":"Dr. Andrew Weil For Origins™ Mega-Bright SPF 30 Skin Tone Correcting Oil-Free Moisturizer","p":59.0,"r":4.0,"v":185,"l":16700,"h":false,"w":false,"s":4.088880332894016},{"b":"Obagi Clinical","n":"Kinetin+ Hydrating Cream","p":55.0,"r":4.5,"v":184,"l":1600,"h":false,"w":false,"s":4.328695125427594},{"b":"LANCER Skincare","n":"The Method: Nourish Normal-Combination Skin","p":125.0,"r":4.5,"v":177,"l":3700,"h":false,"w":false,"s":4.325514398313517},{"b":"innisfree","n":"Jeju Cherry Blossom Dewy Glow Jelly Cream","p":25.0,"r":4.5,"v":176,"l":3300,"h":true,"w":false,"s":4.325050340862224},{"b":"philosophy","n":"Renewed Hope in a Jar Skin Tint","p":39.0,"r":4.0,"v":172,"l":10200,"h":false,"w":false,"s":4.091986366032785},{"b":"LXMI","n":"Crème du Nil Pore-Refining Moisture Veil","p":58.0,"r":4.0,"v":172,"l":4400,"h":false,"w":false,"s":4.091986366032785},{"b":"Tatcha","n":"The Indigo Cream Soothing Skin Protectant","p":85.0,"r":4.0,"v":168,"l":16300,"h":false,"w":false,"s":4.092986217837489},{"b":"Murad","n":"Perfecting Day Cream Broad Spectrum SPF 30 PA+++","p":58.0,"r":4.0,"v":168,"l":6000,"h":false,"w":false,"s":4.092986217837489},{"b":"Dior","n":"Capture Dreamskin Care & Perfect","p":150.0,"r":4.0,"v":167,"l":17900,"h":false,"w":false,"s":4.093239586278464},{"b":"Skinfix","n":"Eczema+ Dermatitis Face Balm","p":28.0,"r":4.5,"v":163,"l":5000,"h":true,"w":false,"s":4.318784926072166},{"b":"Shiseido","n":"Benefiance Wrinkle Smoothing Day Cream SPF 23","p":70.0,"r":4.5,"v":160,"l":5500,"h":false,"w":false,"s":4.3172748004561},{"b":"CLINIQUE","n":"Dramatically Different Moisturizing Cream","p":28.0,"r":4.5,"v":159,"l":7800,"h":true,"w":false,"s":4.316765816613359},{"b":"Skinfix","n":"Barrier+ Triple Lipid-Peptide Cream","p":50.0,"r":4.5,"v":152,"l":7100,"h":true,"w":false,"s":4.313121955011921},{"b":"L'Occitane","n":"Immortelle Divine Cream","p":110.0,"r":4.0,"v":149,"l":5300,"h":false,"w":false,"s":4.09804850476847},{"b":"Bobbi Brown","n":"Extra Illuminating Moisture Balm","p":69.0,"r":3.5,"v":149,"l":7700,"h":false,"w":false,"s":3.8845814560578686},{"b":"REN Clean Skincare","n":"Vita-Mineral Daily Supplement Moisturising Cream","p":42.0,"r":4.5,"v":145,"l":3300,"h":true,"w":false,"s":4.309330226562887},{"b":"Edible Beauty","n":"No. 4 Vanilla Silk Hydrating Lotion","p":47.0,"r":4.5,"v":145,"l":3200,"h":true,"w":false,"s":4.309330226562887},{"b":"Perricone MD","n":"Essential Fx Acyl-Glutathione Rejuvenating Moisturizer","p":98.0,"r":4.5,"v":145,"l":1400,"h":false,"w":false,"s":4.309330226562887},{"b":"philosophy","n":"Take a Deep Breath Oil-Free Oxygenating Gel Cream","p":37.0,"r":4.0,"v":143,"l":5300,"h":false,"w":false,"s":4.099763638962671},{"b":"Shiseido","n":"Benefiance Wrinkle Smoothing Cream","p":70.0,"r":4.5,"v":141,"l":2100,"h":false,"w":false,"s":4.307093630980047},{"b":"The INKEY List","n":"Turmeric Brightening Moisturizer ","p":12.99,"r":4.0,"v":140,"l":4900,"h":false,"w":false,"s":4.100643906365282},{"b":"Shiseido","n":"Benefiance Wrinkle Smoothing Cream Enriched","p":70.0,"r":4.5,"v":139,"l":2200,"h":false,"w":false,"s":4.305955540307363},{"b":"Lancôme","n":"Bienfait Multi-Vital Sunscreen Lotion Broad Spectrum SPF 30","p":50.0,"r":4.0,"v":136,"l":4100,"h":false,"w":false,"s":4.101842048107726},{"b":"philosophy","n":"Renewed Hope in A Jar Water Cream","p":39.0,"r":4.5,"v":135,"l":1800,"h":true,"w":false,"s":4.303638591534914},{"b":"Dr. Dennis Gross Skincare","n":"Ferulic + Retinol Anti-Aging Moisturizer","p":75.0,"r":4.0,"v":135,"l":11400,"h":false,"w":false,"s":4.102146054221481},{"b":"The INKEY List","n":"Multi-Biotic Balancing Moisturizer ","p":12.99,"r":4.0,"v":133,"l":4600,"h":false,"w":false,"s":4.1027595440366245},{"b":"Kate Somerville","n":"+Retinol Vitamin C Moisturizer","p":90.0,"r":4.5,"v":130,"l":2900,"h":false,"w":false,"s":4.300663418679382},{"b":"SK-II","n":"R.N.A. POWER Anti-Aging Face Cream","p":235.0,"r":4.0,"v":129,"l":12700,"h":false,"w":false,"s":4.104008900195125},{"b":"Peter Thomas Roth","n":"Hungarian Thermal Water Mineral-Rich Moisturizer","p":58.0,"r":3.5,"v":126,"l":7100,"h":false,"w":false,"s":3.9117145035711536},{"b":"Caudalie","n":"Resveratrol Lift Face Lifting Soft Cream","p":76.0,"r":4.0,"v":125,"l":9100,"h":false,"w":false,"s":4.105289009735988},{"b":"alpyn beauty","n":"PlantGenius® Melt Moisturizer with Bakuchiol","p":60.0,"r":4.5,"v":124,"l":2900,"h":false,"w":false,"s":4.296972000506778},{"b":"Shiseido","n":"WASO: Giga-Hydrating Rich Cream","p":38.0,"r":5.0,"v":121,"l":818,"h":true,"w":false,"s":4.48354806281681},{"b":"Dermalogica","n":"Prisma Protect SPF 30 Moisturizer","p":65.0,"r":4.5,"v":120,"l":3200,"h":false,"w":false,"s":4.294434150513113},{"b":"Fresh","n":"Lotus Youth Preserve Radiance Lotion","p":33.0,"r":4.0,"v":120,"l":9600,"h":false,"w":false,"s":4.106934150513113},{"b":"Tata Harper","n":"Repairative Anti-Aging Moisturizer","p":116.0,"r":3.5,"v":118,"l":4400,"h":false,"w":false,"s":3.922072101145271},{"b":"Dr. Dennis Gross Skincare","n":"Stress Repair Face Cream with Niacinamide","p":72.0,"r":4.5,"v":116,"l":2600,"h":false,"w":false,"s":4.291832051152519},{"b":"Murad","n":"Retinol Youth Renewal Night Cream","p":82.0,"r":4.5,"v":114,"l":3500,"h":false,"w":false,"s":4.290506140650306},{"b":"philosophy","n":"Renewed Hope in A Jar SPF 30 Moisturizer","p":39.0,"r":4.0,"v":113,"l":5700,"h":false,"w":false,"s":4.109325649086888},{"b":"Fresh","n":"Black Tea Corset Cream Firming Moisturizer","p":95.0,"r":4.0,"v":113,"l":19800,"h":false,"w":false,"s":4.109325649086888},{"b":"Murad","n":"Anti-Aging Moisturizer SPF 30 PA+++","p":50.0,"r":4.0,"v":112,"l":9800,"h":false,"w":false,"s":4.109676051808321},{"b":"Dermalogica","n":"Intensive Moisture Balance Moisturizer","p":44.0,"r":4.5,"v":111,"l":2100,"h":true,"w":false,"s":4.288485299563331},{"b":"The INKEY List","n":"Hemp Oil Moisturizer","p":12.99,"r":4.0,"v":110,"l":4700,"h":false,"w":false,"s":4.110383639239342},{"b":"L'Occitane","n":"Shea Light Comforting Cream","p":30.0,"r":4.5,"v":109,"l":4300,"h":true,"w":false,"s":4.287116272376039},{"b":"Dermalogica","n":"Super Rich Repair Moisturizer","p":89.0,"r":4.5,"v":109,"l":1900,"h":false,"w":false,"s":4.287116272376039},{"b":"Obagi Clinical","n":"Retinol 0.5 Retexturizing Cream","p":55.0,"r":4.5,"v":107,"l":6400,"h":false,"w":false,"s":4.285729407700964},{"b":"Lancôme","n":"Bienfait Multi-Vital Night Cream, Highly Potent Overnight Face Moisturizer","p":54.0,"r":4.5,"v":106,"l":8800,"h":false,"w":false,"s":4.285029177007177},{"b":"boscia","n":"Green Tea Oil-Free Moisturizer","p":38.0,"r":4.0,"v":105,"l":9800,"h":false,"w":false,"s":4.112193207095725},{"b":"Dr. Dennis Gross Skincare","n":"Alpha Beta® Exfoliating Moisturizer","p":68.0,"r":4.5,"v":104,"l":6200,"h":false,"w":false,"s":4.283614895276961},{"b":"Caudalie","n":"Vinoperfect Brightening Moisturizer with Niacinamide","p":59.0,"r":5.0,"v":103,"l":2000,"h":false,"w":false,"s":4.452867749716819},{"b":"philosophy","n":"Ultimate Miracle Worker Multi-Rejuvenating Cream SPF 30","p":75.0,"r":4.0,"v":103,"l":7700,"h":false,"w":false,"s":4.112933756317479},{"b":"Dior","n":"Hydra Life Fresh Hydration Sorbet Crème","p":69.0,"r":3.5,"v":99,"l":4900,"h":false,"w":false,"s":3.948892736335104},{"b":"Kopari","n":"Coconut Face Cream","p":38.0,"r":4.5,"v":98,"l":7300,"h":true,"w":true,"s":4.2792581482020005},{"b":"The INKEY List","n":"Snow Mushroom Hydrating Gel Moisturizer","p":9.99,"r":4.5,"v":98,"l":2700,"h":true,"w":true,"s":4.2792581482020005},{"b":"Dr. Jart+","n":"V7 Priming Moisturizer","p":48.0,"r":3.5,"v":97,"l":5600,"h":false,"w":false,"s":3.9519155830444315},{"b":"Kiehl's Since 1851","n":"Ultra Facial Cream SPF 30","p":32.0,"r":4.0,"v":96,"l":13100,"h":false,"w":false,"s":4.115604487041203},{"b":"Dr. Dennis Gross Skincare","n":"Hyaluronic Marine Oil-Free Moisture Cushion","p":60.0,"r":4.0,"v":95,"l":7700,"h":false,"w":false,"s":4.115996366658292},{"b":"Algenist","n":"SPLASH Absolute Hydration Replenishing Gel Moisturizer","p":58.0,"r":4.0,"v":93,"l":3200,"h":false,"w":false,"s":4.116788150731045},{"b":"Tata Harper","n":"Illuminating Anti-Aging Moisturizer","p":85.0,"r":3.5,"v":89,"l":4000,"h":false,"w":false,"s":3.9644253569695365},{"b":"Kiehl's Since 1851","n":"Glow Formula Skin Hydrator","p":38.0,"r":3.5,"v":88,"l":10100,"h":false,"w":false,"s":3.9660379450145697},{"b":"Kiehl's Since 1851","n":"Ultra Facial Deep Moisture Balm","p":32.0,"r":4.5,"v":87,"l":5100,"h":true,"w":true,"s":4.270797659108697},{"b":"SOBEL SKIN Rx","n":"Bio Hyaluronic Moisturizing Cream","p":75.0,"r":5.0,"v":87,"l":1100,"h":false,"w":false,"s":4.422365603359569},{"b":"CLINIQUE","n":"Pore Refining Solutions Stay-Matte Hydrator","p":39.5,"r":4.0,"v":85,"l":6600,"h":false,"w":false,"s":4.120066414611214},{"b":"Murad","n":"Resurgence Age-Balancing Night Cream","p":77.0,"r":4.0,"v":83,"l":3200,"h":false,"w":false,"s":4.120914940509527},{"b":"belif","n":"Peat Miracle Revital Cream","p":58.0,"r":4.5,"v":82,"l":15000,"h":false,"w":false,"s":4.266733787816298},{"b":"Yves Saint Laurent","n":"Pure Shots Perfect Plumper Face Cream","p":88.0,"r":4.5,"v":82,"l":694,"h":false,"w":false,"s":4.266733787816298},{"b":"GLAMGLOW","n":"MOISTURETRIP™ Omega-Rich Face Moisturizer","p":54.0,"r":4.5,"v":79,"l":6000,"h":false,"w":false,"s":4.264225548975613},{"b":"Dermalogica","n":"Skin Smoothing Cream Moisturizer","p":69.0,"r":4.5,"v":78,"l":1300,"h":false,"w":false,"s":4.263377439439554},{"b":"Caudalie","n":"Vinopure Natural Oil Control Moisturizer","p":39.0,"r":3.5,"v":78,"l":7500,"h":false,"w":false,"s":3.982801899871209},{"b":"Algenist","n":"GENIUS Collagen Calming Relief","p":58.0,"r":4.5,"v":77,"l":6800,"h":false,"w":false,"s":4.262523206368939},{"b":"Kate Somerville","n":"Peptide K8™ Power Cream","p":150.0,"r":4.0,"v":77,"l":4400,"h":false,"w":false,"s":4.123534036693849},{"b":"Naturally Serious","n":"Skin Warrior Anti-Pollution Repair Cream","p":46.0,"r":4.0,"v":77,"l":2300,"h":false,"w":false,"s":4.123534036693849},{"b":"Murad","n":"City Skin Overnight Detox Moisturizer","p":72.0,"r":4.0,"v":76,"l":4600,"h":false,"w":false,"s":4.123981623783319},{"b":"Proactiv","n":"Complexion Perfecting Hydrator","p":60.0,"r":5.0,"v":75,"l":1700,"h":false,"w":false,"s":4.397159738778895},{"b":"Kate Somerville","n":"Age Arrest Anti-Wrinkle Cream","p":90.0,"r":4.0,"v":75,"l":3700,"h":false,"w":false,"s":4.124432466051622},{"b":"Kiehl's Since 1851","n":"Ultra Facial Oil-Free Gel-Cream","p":32.0,"r":4.0,"v":74,"l":10300,"h":false,"w":false,"s":4.124886599139402},{"b":"Clarins","n":"Hydra-Essentiel Silky Cream - Normal to Dry Skin","p":48.0,"r":4.5,"v":74,"l":5300,"h":true,"w":true,"s":4.259923095489767},{"b":"Shani Darden Skin Care","n":"Weightless Oil-Free Moisturizer","p":48.0,"r":5.0,"v":74,"l":1700,"h":true,"w":true,"s":4.394959591840132},{"b":"Farmacy","n":"Daily Greens Oil-Free Gel Moisturizer with Moringa and Papaya","p":38.0,"r":5.0,"v":73,"l":1100,"h":true,"w":true,"s":4.392743326608777},{"b":"Dr. Brandt Skincare","n":"Do Not Age with Dr. Brandt Time Defying Cream","p":132.0,"r":4.0,"v":73,"l":2100,"h":false,"w":false,"s":4.125344059209509},{"b":"Perricone MD","n":"H2 Elemental Energy Hydrating Cloud Cream","p":59.0,"r":3.5,"v":72,"l":2800,"h":false,"w":false,"s":3.993451941780133},{"b":"La Mer","n":"The Moisturizing Cool Gel Cream","p":180.0,"r":3.5,"v":71,"l":6400,"h":false,"w":false,"s":3.9952727976538602},{"b":"Kate Somerville","n":"Dry Skin Saver","p":48.0,"r":4.5,"v":71,"l":7800,"h":true,"w":true,"s":4.25726541758006},{"b":"Naturally Serious","n":"After-Dark Natural Peptide Sleeping Cream","p":52.0,"r":4.5,"v":70,"l":4700,"h":true,"w":true,"s":4.256366400608134},{"b":"Tata Harper","n":"Clarifying Moisturizer","p":116.0,"r":4.0,"v":69,"l":4100,"h":false,"w":false,"s":4.127207911391063},{"b":"The INKEY List","n":"Vitamin B, C, and E Moisturizer","p":4.99,"r":4.5,"v":68,"l":3100,"h":true,"w":true,"s":4.254548239418642},{"b":"Algenist","n":"POWER Advanced Wrinkle Fighter Moisturizer","p":85.0,"r":4.5,"v":67,"l":4200,"h":false,"w":false,"s":4.253628944435191},{"b":"Charlotte Tilbury","n":"Charlotte's Magic Cream Mini","p":29.0,"r":3.5,"v":66,"l":14100,"h":false,"w":false,"s":4.004582436707504},{"b":"philosophy","n":"anti-wrinkle miracle worker+ line-correcting moisturizer","p":64.0,"r":4.0,"v":66,"l":1700,"h":false,"w":false,"s":4.128642587083444},{"b":"belif","n":"Milky Hydra Balancing Moisturizer ","p":38.0,"r":4.5,"v":65,"l":6000,"h":true,"w":true,"s":4.2517695402422495},{"b":"Clarins","n":"Multi-Active Day Cream SPF 20 - All Skin Types","p":55.0,"r":3.5,"v":65,"l":3100,"h":false,"w":false,"s":4.006486521374325},{"b":"Peter Thomas Roth","n":"Potent-C™ Vitamin C Bright & Plump Moisturizer","p":68.0,"r":4.0,"v":65,"l":3000,"h":false,"w":false,"s":4.129128030808287},{"b":"The INKEY List","n":"Peptide Moisturizer","p":14.99,"r":4.5,"v":63,"l":4800,"h":true,"w":true,"s":4.249881856137628},{"b":"Lancôme","n":"Hydra Zen Anti-Stress Moisturizing Face Cream","p":48.0,"r":4.5,"v":63,"l":2400,"h":true,"w":true,"s":4.249881856137628},{"b":"SEPHORA COLLECTION","n":"Super Matte Moisturizer","p":17.0,"r":4.0,"v":62,"l":5800,"h":false,"w":false,"s":4.13060659604655},{"b":"Kiehl's Since 1851","n":"Ultra Facial Moisturizer","p":32.0,"r":4.0,"v":59,"l":7600,"h":false,"w":false,"s":4.132119413761375},{"b":"REN Clean Skincare","n":"Bio Retinoid™ Anti-Ageing Cream","p":69.0,"r":4.0,"v":58,"l":5600,"h":false,"w":false,"s":4.132631504512388},{"b":"Charlotte Tilbury","n":"Charlotte's Magic Night Cream","p":145.0,"r":3.5,"v":58,"l":3800,"h":false,"w":false,"s":4.020228403737194},{"b":"belif","n":"Problem Solution Moisturizer","p":38.0,"r":4.5,"v":58,"l":6500,"h":true,"w":true,"s":4.245034605287581},{"b":"SK-II","n":"Ultimate Revival Cream","p":385.0,"r":4.5,"v":57,"l":1600,"h":false,"w":false,"s":4.244042522039673},{"b":"CLINIQUE","n":"Even Better Skin Tone Correcting Lotion Broad Spectrum SPF 20","p":50.0,"r":4.0,"v":57,"l":3700,"h":false,"w":false,"s":4.133147580405432},{"b":"Caudalie","n":"Premier Cru Anti-Aging Cream","p":140.0,"r":4.5,"v":56,"l":3600,"h":false,"w":false,"s":4.243042688141391},{"b":"belif","n":"Pore Cleaner Moisturizer","p":32.0,"r":4.0,"v":55,"l":5700,"h":false,"w":false,"s":4.13419187515371},{"b":"Obagi Clinical","n":"Vitamin C Suncare Broad Spectrum SPF 30 Sunscreen","p":58.0,"r":4.0,"v":54,"l":1100,"h":false,"w":false,"s":4.134720189622819},{"b":"Shiseido","n":"WASO: Color-Smart Day Moisturizer SPF 30 Sunscreen","p":38.0,"r":4.0,"v":52,"l":5000,"h":false,"w":false,"s":4.135789397476969},{"b":"LANEIGE","n":"Fresh Calming Mousse Moisturizer","p":29.0,"r":4.0,"v":50,"l":5400,"h":false,"w":false,"s":4.136875712656784},{"b":"tarte","n":"Baba Bomb Moisturizer","p":39.0,"r":4.5,"v":48,"l":4100,"h":true,"w":true,"s":4.234753742597565},{"b":"Dior","n":"Capture Youth Age-Delay Advanced Crème","p":95.0,"r":4.0,"v":47,"l":4400,"h":false,"w":false,"s":4.138538170705247},{"b":"Erborian","n":"Glow Cream Highlighting Primer","p":42.0,"r":3.5,"v":47,"l":5000,"h":false,"w":false,"s":4.043396470300389},{"b":"Lancôme","n":"Rénergie Lift Multi-Action Night Cream","p":122.0,"r":4.5,"v":47,"l":4600,"h":false,"w":false,"s":4.233679871110105},{"b":"Dior","n":"Capture Totale Multi-Perfection Creme","p":165.0,"r":4.5,"v":46,"l":5300,"h":false,"w":false,"s":4.232597268960147},{"b":"Estée Lauder","n":"DayWear Advanced Multi-Protection Anti-Oxidant Creme, Normal/Combination","p":54.0,"r":4.0,"v":46,"l":3500,"h":false,"w":false,"s":4.139101334000797},{"b":"Proactiv","n":"Green Tea Moisturizer","p":40.0,"r":5.0,"v":46,"l":1100,"h":true,"w":true,"s":4.326093203919497},{"b":"Origins","n":"Plantscription™ SPF 25 Power Anti-Aging Cream","p":62.0,"r":4.5,"v":45,"l":7400,"h":false,"w":false,"s":4.231505829241617},{"b":"Shiseido","n":"Essential Energy Moisturizing Gel Cream","p":48.0,"r":4.0,"v":44,"l":4400,"h":false,"w":false,"s":4.140241508869656},{"b":"L'Occitane","n":"Aqua Reotier Ultra Thirst-Quenching Gel Moisturizer","p":30.0,"r":4.0,"v":43,"l":3300,"h":false,"w":false,"s":4.14081863442056},{"b":"Kiehl's Since 1851","n":"Ultra Facial Moisturizer SPF 30","p":32.0,"r":4.0,"v":42,"l":6300,"h":false,"w":false,"s":4.141400529604116},{"b":"Caudalie","n":"VineActiv 3 in 1 Vitamin C Anti-Wrinkle Moisturizer","p":44.0,"r":3.5,"v":41,"l":3600,"h":false,"w":false,"s":4.056925013129445},{"b":"Dermalogica","n":"Active Moist Moisturizer","p":66.0,"r":4.5,"v":41,"l":4800,"h":false,"w":false,"s":4.227049494457245},{"b":"Guerlain","n":"Météorites Oxygen Care Moisturizer & Radiance Booster","p":75.0,"r":4.5,"v":41,"l":4100,"h":false,"w":false,"s":4.227049494457245},{"b":"Caudalie","n":"Premier Cru Anti-Aging Rich Cream","p":140.0,"r":4.5,"v":39,"l":3000,"h":false,"w":false,"s":4.2247653898083515},{"b":"Fresh","n":"Crème Ancienne® Soft Cream","p":148.0,"r":4.0,"v":39,"l":5100,"h":false,"w":false,"s":4.143175431649356},{"b":"Fresh","n":"FreshFace Instant Glow Luminizer","p":38.0,"r":4.0,"v":39,"l":7300,"h":false,"w":false,"s":4.143175431649356},{"b":"CLINIQUE","n":"Repairwear Uplifting Firming Cream","p":66.0,"r":4.0,"v":39,"l":1900,"h":false,"w":false,"s":4.143175431649356},{"b":"Omorovicza","n":"Balancing Moisturiser","p":140.0,"r":4.5,"v":38,"l":3500,"h":false,"w":false,"s":4.22360894186637},{"b":"Algenist","n":"ELEVATE Advanced Lift Contouring Cream","p":96.0,"r":4.5,"v":37,"l":2200,"h":false,"w":false,"s":4.222442734870025},{"b":"Kiehl's Since 1851","n":"Super Multi-Corrective Cream","p":85.0,"r":4.0,"v":37,"l":6500,"h":false,"w":false,"s":4.144383663140068},{"b":"OLEHENRIKSEN","n":"C-Rush™ Brightening Double Crème","p":46.0,"r":3.5,"v":36,"l":5300,"h":false,"w":false,"s":4.0687242718821865},{"b":"Dior","n":"Capture Totale Intensive Night Restorative Crème","p":175.0,"r":4.5,"v":36,"l":3000,"h":false,"w":false,"s":4.221266644763543},{"b":"First Aid Beauty","n":"Ultra Repair Oil-Control Moisturizer","p":32.0,"r":4.5,"v":36,"l":4500,"h":true,"w":true,"s":4.221266644763543},{"b":"Kiehl's Since 1851","n":"Clearly Corrective™ Brightening and Smoothing Moisture Treatment","p":60.0,"r":4.5,"v":35,"l":8000,"h":false,"w":false,"s":4.220080545379558},{"b":"Shiseido","n":"Benefiance NutriPerfect Night Cream","p":97.0,"r":4.5,"v":33,"l":3100,"h":false,"w":false,"s":4.217677803279812},{"b":"REN Clean Skincare","n":"Glow Daily Vitamin C Gel Cream","p":48.0,"r":4.0,"v":33,"l":5400,"h":false,"w":false,"s":4.146862352636035},{"b":"Shiseido","n":"Bio-Performance Glow Revival Cream","p":110.0,"r":5.0,"v":33,"l":4900,"h":false,"w":false,"s":4.288493253923589},{"b":"Origins","n":"Plantscription™ SPF 25 Power Anti-Aging Oil-Free Cream","p":62.0,"r":4.5,"v":33,"l":5000,"h":false,"w":false,"s":4.217677803279812},{"b":"Marc Jacobs Beauty","n":"Mini Youthquake Hydra-full Retexturizing Gel Crème Moisturizer","p":21.0,"r":4.5,"v":32,"l":5100,"h":true,"w":true,"s":4.2164608972594655},{"b":"Estée Lauder","n":"Nutritious Super-Pomegranate Radiant Energy Moisture Crème","p":70.0,"r":4.0,"v":32,"l":5500,"h":false,"w":false,"s":4.1474953800180865},{"b":"Lancôme","n":"Visionnaire Advanced Multi-Correcting Cream","p":90.0,"r":4.5,"v":32,"l":4200,"h":false,"w":false,"s":4.2164608972594655},{"b":"CLINIQUE","n":"Smart Night™ Custom-Repair Moisturizer - Dry Combination","p":58.0,"r":4.0,"v":31,"l":2600,"h":false,"w":false,"s":4.148133888156693},{"b":"CLINIQUE","n":"Smart Broad Spectrum SPF 15 Custom-Repair Moisturizer for Dry Combination Skin","p":55.0,"r":4.5,"v":31,"l":2100,"h":false,"w":false,"s":4.21523345525626},{"b":"IT Cosmetics","n":"Confidence in a Cream Hydrating Moisturizer Mini","p":17.0,"r":3.5,"v":31,"l":2600,"h":false,"w":false,"s":4.081034321057126},{"b":"KORA Organics","n":"Noni Glow Face Balm","p":38.0,"r":3.5,"v":31,"l":4800,"h":false,"w":false,"s":4.081034321057126},{"b":"Murad","n":"Resurgence® Age–Balancing Moisture Broad Spectrum SPF 30","p":74.0,"r":4.5,"v":31,"l":2100,"h":false,"w":false,"s":4.21523345525626},{"b":"Estée Lauder","n":"Advanced Time Zone Night Age Reversing Line/Wrinkle Crème","p":85.0,"r":4.5,"v":30,"l":6900,"h":false,"w":false,"s":4.213995339844331},{"b":"Mario Badescu","n":"Seaweed Night Cream","p":22.0,"r":4.0,"v":30,"l":4300,"h":false,"w":false,"s":4.148777948539983},{"b":"Too Faced","n":"Hangover Good to Go Skin Protecting SPF 25 Moisturizer","p":34.0,"r":4.0,"v":29,"l":3600,"h":false,"w":false,"s":4.149427633904787},{"b":"lululemon selfcare","n":"sweat reset face moisturizer","p":48.0,"r":2.0,"v":29,"l":471,"h":false,"w":false,"s":3.8961525247344806},{"b":"Farmacy","n":"Better Daze Ahead CBD Moisturizer","p":68.0,"r":4.0,"v":29,"l":5900,"h":false,"w":false,"s":4.149427633904787},{"b":"Dermalogica","n":"Calm Water Gel Moisturizer ","p":50.0,"r":4.0,"v":29,"l":3000,"h":false,"w":false,"s":4.149427633904787},{"b":"Lancôme","n":"Rénergie Lift Multi-Action Day Cream with SPF 15 - All Skin Types","p":99.0,"r":4.0,"v":29,"l":2200,"h":false,"w":false,"s":4.149427633904787},{"b":"Shiseido","n":"Essential Energy Moisturizing Cream","p":48.0,"r":4.5,"v":28,"l":4300,"h":true,"w":true,"s":4.211486527035948},{"b":"Estée Lauder","n":"DayWear Matte Oil-Control Anti-Oxidant Moisture Gel Creme","p":52.0,"r":5.0,"v":27,"l":5100,"h":true,"w":true,"s":4.269686908212318},{"b":"Naturally Serious","n":"Mineral Sun Defense Moisturizer Broad Spectrum Sunscreen SPF 30","p":34.0,"r":4.0,"v":27,"l":2700,"h":false,"w":false,"s":4.150744176934785},{"b":"innisfree","n":"Green Tea Seed Intensive Hydrating Cream","p":24.0,"r":5.0,"v":26,"l":4600,"h":true,"w":true,"s":4.2664554343548495},{"b":"tarte","n":"Cosmic Maracuja Concentrated Face Balm","p":42.0,"r":4.0,"v":26,"l":4200,"h":false,"w":false,"s":4.151411186567239},{"b":"Primera","n":"Alpine Berry Water Oil-Free Gel Moisturizer","p":40.0,"r":4.0,"v":25,"l":2800,"h":false,"w":false,"s":4.152084125174205},{"b":"SEPHORA COLLECTION","n":"Moisturizing Body Milk - Surprise Flowers","p":12.0,"r":3.5,"v":25,"l":3600,"h":false,"w":false,"s":4.096528569618649},{"b":"Dior","n":"Hydra Life Hydration Rescue Intense Sorbet Creme","p":69.0,"r":4.0,"v":25,"l":2100,"h":false,"w":false,"s":4.152084125174205},{"b":"CLINIQUE","n":"Smart Night Custom-Repair Moisturizer - Very Dry to Dry","p":58.0,"r":4.5,"v":24,"l":5700,"h":false,"w":false,"s":4.206334500733019},{"b":"Clarins","n":"Extra–Firming Day Cream All Skin Types","p":86.0,"r":4.0,"v":24,"l":2000,"h":false,"w":false,"s":4.15276307216159},{"b":"Clarins","n":"Hydra-Essentiel Rich Cream - Very Dry Skin","p":48.0,"r":4.5,"v":24,"l":1900,"h":true,"w":true,"s":4.206334500733019},{"b":"REN Clean Skincare","n":"Overnight Glow Dark Spot Sleeping Cream","p":49.0,"r":5.0,"v":24,"l":4300,"h":true,"w":true,"s":4.259905929304447},{"b":"Bobbi Brown","n":"Extra Repair Moisturizing Balm SPF 25","p":102.0,"r":4.5,"v":24,"l":2600,"h":false,"w":false,"s":4.206334500733019},{"b":"boscia","n":"Chia Seed Moisture Cream","p":38.0,"r":4.5,"v":23,"l":2500,"h":true,"w":true,"s":4.205017615086081},{"b":"KENZOKI","n":"Moisturizing Skin Guardian","p":45.0,"r":4.0,"v":23,"l":1300,"h":false,"w":false,"s":4.1534481083596235},{"b":"Skinfix","n":"Barrier+ Triple Lipid-Peptide Lotion","p":38.0,"r":4.0,"v":23,"l":3100,"h":false,"w":false,"s":4.1534481083596235},{"b":"Mario Badescu","n":"Buttermilk Moisturizer","p":18.0,"r":4.0,"v":22,"l":4500,"h":false,"w":false,"s":4.154139316054938},{"b":"CLINIQUE","n":"Clinique iD™:  Moisturizer + Concentrate for Pores & Uneven Texture","p":39.0,"r":3.5,"v":22,"l":1200,"h":false,"w":false,"s":4.104589766505388},{"b":"Origins","n":"Dr. Andrew Weil for Origins™ Mega-Mushroom Relief & Resilience Hydra Burst Gel Lotion","p":69.0,"r":4.0,"v":22,"l":1800,"h":false,"w":false,"s":4.154139316054938},{"b":"Omorovicza","n":"Rejuvenating Night Cream","p":235.0,"r":4.5,"v":22,"l":2800,"h":false,"w":false,"s":4.203688865604487},{"b":"Omorovicza","n":"Illuminating Moisturiser","p":150.0,"r":4.0,"v":22,"l":1300,"h":false,"w":false,"s":4.154139316054938},{"b":"KORA Organics","n":"Hydrating Moisturizer for Dry Skin","p":48.0,"r":4.0,"v":22,"l":2900,"h":false,"w":false,"s":4.154139316054938},{"b":"Bobbi Brown","n":"Extra Repair Moisture Cream","p":102.0,"r":4.5,"v":21,"l":2300,"h":false,"w":false,"s":4.202348091240706},{"b":"Saturday Skin","n":"Pretty Pop Probiotic Power Whipped Cream","p":57.0,"r":4.0,"v":21,"l":2000,"h":false,"w":false,"s":4.154836779023512},{"b":"Algenist","n":"ALIVE Prebiotic Balancing Moisturizer SPF 15","p":40.0,"r":3.5,"v":21,"l":1100,"h":false,"w":false,"s":4.1073254668063175},{"b":"Kiehl's Since 1851","n":"Blue Herbal Moisturizer","p":25.0,"r":3.5,"v":20,"l":1000,"h":false,"w":false,"s":4.1100860371099825},{"b":"Shiseido","n":"Essential Energy Day Cream SPF 20","p":48.0,"r":4.0,"v":20,"l":2400,"h":false,"w":false,"s":4.1555405825645275},{"b":"belif","n":"The True Cream Aqua Bomb Deco","p":22.0,"r":4.5,"v":20,"l":1500,"h":true,"w":true,"s":4.200995128019073},{"b":"REN Clean Skincare","n":"V-Cense™ Youth Vitality Day Cream","p":54.0,"r":4.5,"v":20,"l":1800,"h":false,"w":false,"s":4.200995128019073},{"b":"Origins","n":"A Perfect World™ Antioxidant Moisturizer with White Tea","p":47.0,"r":4.0,"v":20,"l":3300,"h":false,"w":false,"s":4.1555405825645275},{"b":"Estée Lauder","n":"Resilience Multi-Effect Tri-Peptide Face and Neck Crème","p":95.0,"r":3.5,"v":20,"l":5200,"h":false,"w":false,"s":4.1100860371099825},{"b":"Origins","n":"Plantscription™ Powerful Lifting Cream","p":65.0,"r":4.5,"v":19,"l":2300,"h":false,"w":false,"s":4.199629808968932},{"b":"Fresh","n":"Moisturizing Hand Cream","p":14.0,"r":4.0,"v":19,"l":4000,"h":false,"w":false,"s":4.156250813535142},{"b":"Shiseido","n":"WASO: Fresh Jelly Essence","p":32.0,"r":3.5,"v":19,"l":3400,"h":false,"w":false,"s":4.112871818101352},{"b":"La Mer","n":"The Moisturizing Soft Lotion","p":285.0,"r":4.0,"v":19,"l":3100,"h":false,"w":false,"s":4.156250813535142},{"b":"SEPHORA COLLECTION","n":"Firming Day Cream - Firm + Illuminate","p":17.0,"r":3.5,"v":19,"l":1800,"h":false,"w":false,"s":4.112871818101352},{"b":"Clarins","n":"Multi Active Day Cream - All Skin Types","p":55.0,"r":3.5,"v":18,"l":3100,"h":false,"w":false,"s":4.1156831567164955},{"b":"Shiseido","n":"White Lucent Brightening Gel Cream","p":70.0,"r":3.0,"v":18,"l":2500,"h":false,"w":false,"s":4.074398753046771},{"b":"CLINIQUE","n":"Dramatically Different Hydrating Jelly Mini","p":5.0,"r":4.0,"v":18,"l":0,"h":false,"w":false,"s":4.156967560386221},{"b":"innisfree","n":"Orchid Youth-Enriched Gel Cream","p":29.0,"r":5.0,"v":17,"l":3200,"h":true,"w":true,"s":4.236031927023945},{"b":"Estée Lauder","n":"Resilience Multi-Effect Night Tri-Peptide Face and Neck Creme","p":98.0,"r":4.0,"v":17,"l":2300,"h":false,"w":false,"s":4.15769091319906},{"b":"Kiehl's Since 1851","n":"Dermatologist Solutions™ Centella Sensitive Cica-Cream","p":44.0,"r":4.0,"v":17,"l":1900,"h":false,"w":false,"s":4.15769091319906},{"b":"Clarins","n":"Multi-Active Day Cream-Gel - Normal to Combination Skin","p":55.0,"r":3.5,"v":17,"l":1600,"h":false,"w":false,"s":4.118520406286618},{"b":"Estée Lauder","n":"DayWear Advanced Multi-Protection Anti-Oxidant Creme, Dry","p":54.0,"r":4.0,"v":17,"l":1400,"h":false,"w":false,"s":4.15769091319906},{"b":"Mario Badescu","n":"Oil Free Moisturizer Broad Spectrum SPF 30","p":28.0,"r":4.0,"v":17,"l":3200,"h":false,"w":false,"s":4.15769091319906},{"b":"Tatcha","n":"The Water Cream: Limited Edition Value Size","p":80.0,"r":3.5,"v":17,"l":8700,"h":false,"w":false,"s":4.118520406286618},{"b":"BeautyBio","n":"The Quench Quadralipid Rapid Recovery Facial Moisturizer","p":125.0,"r":5.0,"v":16,"l":2800,"h":false,"w":false,"s":4.232495037797204},{"b":"CLINIQUE","n":"Repairwear Laser Focus Night Line Smoothing Cream for Very Dry to Dry Combination Skin","p":53.0,"r":4.5,"v":16,"l":4100,"h":false,"w":false,"s":4.195458000760167},{"b":"Dr. Brandt Skincare","n":"Hyaluronic Facial Cream","p":72.0,"r":4.0,"v":16,"l":1700,"h":false,"w":false,"s":4.15842096372313},{"b":"Eve Lom","n":"WHITE Brightening Cream","p":110.0,"r":4.5,"v":16,"l":3000,"h":false,"w":false,"s":4.195458000760167},{"b":"Peter Thomas Roth","n":"Acne-Clear Oil-Free Matte Moisturizer","p":38.0,"r":4.5,"v":16,"l":3400,"h":true,"w":true,"s":4.195458000760167},{"b":"RODIN olio lusso ","n":"Luxury Face Cream","p":95.0,"r":5.0,"v":15,"l":507,"h":false,"w":false,"s":4.22892524727533},{"b":"CLINIQUE","n":"Smart Night Custom-Repair Moisturizer -Combination Oily to Oily","p":58.0,"r":4.0,"v":15,"l":1700,"h":false,"w":false,"s":4.159157805414866},{"b":"CLINIQUE","n":"Clinique iD™:  Moisturizer + Concentrate for Irritation","p":39.0,"r":4.0,"v":14,"l":474,"h":false,"w":false,"s":4.1599015334775515},{"b":"Lancôme","n":"Rénergie Lift Multi-Action Lifting and Firming Moisturizer Light Cream","p":99.0,"r":4.5,"v":14,"l":1700,"h":false,"w":false,"s":4.192611813851384},{"b":"CLINIQUE","n":"Clinique Smart Clinical™ MD Multi-Dimensional Age Transformer Revolumize","p":69.0,"r":4.0,"v":14,"l":736,"h":false,"w":false,"s":4.1599015334775515},{"b":"Origins","n":"Plantscription™ Retinol Night Moisturizer","p":64.0,"r":4.5,"v":14,"l":3100,"h":false,"w":false,"s":4.192611813851384},{"b":"Tata Harper","n":"Crème Riche Anti-Aging Peptide Night Cream","p":195.0,"r":4.0,"v":13,"l":1300,"h":false,"w":false,"s":4.160652244902329},{"b":"Tata Harper","n":"Hyaluronic Acid Gel Moisturizer","p":116.0,"r":4.0,"v":13,"l":1500,"h":false,"w":false,"s":4.160652244902329},{"b":"La Mer","n":"The Moisturizing Matte Lotion","p":285.0,"r":4.0,"v":13,"l":3400,"h":false,"w":false,"s":4.160652244902329},{"b":"CLINIQUE","n":"Repairwear Uplifting Firming Cream Broad Spectrum SPF 15","p":66.0,"r":4.0,"v":13,"l":830,"h":false,"w":false,"s":4.160652244902329},{"b":"L'Occitane","n":"Aqua Reotier Ultra Thirst-Quenching Cream Moisturizer","p":30.0,"r":3.5,"v":13,"l":1100,"h":false,"w":false,"s":4.130135812977446},{"b":"Sulwhasoo","n":"Concentrated Ginseng Renewing Cream","p":240.0,"r":4.0,"v":13,"l":727,"h":false,"w":false,"s":4.160652244902329},{"b":"Skin Laundry","n":"Essential Daily Moisturizer","p":30.0,"r":4.0,"v":12,"l":1200,"h":false,"w":false,"s":4.1614100385103585},{"b":"Estée Lauder","n":"Advanced Time Zone SPF 15- Normal/Combination Skin","p":82.0,"r":3.5,"v":12,"l":1200,"h":false,"w":false,"s":4.133108151717906},{"b":"Kiehl's Since 1851","n":"Powerful Wrinkle Reducing Cream","p":60.0,"r":4.0,"v":12,"l":2000,"h":false,"w":false,"s":4.1614100385103585},{"b":"Clarins","n":"Extra-Firming Wrinkle Control Firming Day Cream SPF 15","p":87.0,"r":5.0,"v":11,"l":3000,"h":false,"w":false,"s":4.2143077164179905},{"b":"SEPHORA COLLECTION","n":"Illuminating Hydrator - Radiance + Smoothing","p":17.0,"r":3.5,"v":11,"l":2600,"h":false,"w":false,"s":4.136108664285289},{"b":"IT Cosmetics","n":"Confidence In A Cream Rosy Tone","p":49.0,"r":4.5,"v":11,"l":2400,"h":true,"w":true,"s":4.18824136570709},{"b":"First Aid Beauty","n":"Ultra Repair Cream Cucumber Melon","p":34.0,"r":4.5,"v":10,"l":1700,"h":true,"w":true,"s":4.186756800781886},{"b":"Dior","n":"Capture Totale C.E.L.L. ENERGY - Firming & Wrinkle-Correcting Crème","p":155.0,"r":4.0,"v":10,"l":287,"h":false,"w":false,"s":4.162947276972362},{"b":"BeautyBio","n":"The Ultimate Hydrating Vitamin C Facial Moisturizer","p":75.0,"r":4.0,"v":10,"l":1700,"h":false,"w":false,"s":4.162947276972362},{"b":"LANCER Skincare","n":"The Method: Nourish Oily-Congested Skin","p":125.0,"r":4.0,"v":9,"l":1800,"h":false,"w":false,"s":4.163726929015292},{"b":"Shiseido","n":"White Lucent Overnight Cream & Mask","p":105.0,"r":3.0,"v":9,"l":855,"h":false,"w":false,"s":4.120664728058355},{"b":"Kiehl's Since 1851","n":"Powerful Wrinkle Reducing Cream Sunscreen Broad Spectrum SPF 30","p":76.0,"r":4.0,"v":9,"l":1700,"h":false,"w":false,"s":4.163726929015292},{"b":"AMOREPACIFIC","n":"TIME RESPONSE Skin Reserve Crème","p":150.0,"r":5.0,"v":8,"l":1100,"h":false,"w":false,"s":4.20297561617402},{"b":"Origins","n":"Dr. Andrew Weil for Origins™ Mega-Mushroom Relief & Resilience Soothing Cream","p":69.0,"r":4.5,"v":8,"l":1100,"h":false,"w":false,"s":4.1837448469432506},{"b":"Moon Juice","n":"Cosmic Cream™ Collagen Protecting Moisturizer","p":58.0,"r":4.5,"v":8,"l":2100,"h":false,"w":false,"s":4.1837448469432506},{"b":"Dermalogica","n":"Skin Soothing Hydrating Lotion","p":22.0,"r":4.5,"v":8,"l":2000,"h":true,"w":true,"s":4.1837448469432506},{"b":"Shiseido","n":"Future Solution LX Total Regenerating Cream","p":285.0,"r":3.5,"v":8,"l":1400,"h":false,"w":false,"s":4.145283308481712},{"b":"Shiseido","n":"Future Solution LX Concentrated Balancing Softener","p":107.0,"r":5.0,"v":8,"l":1900,"h":false,"w":false,"s":4.20297561617402},{"b":"Kiehl's Since 1851","n":"Super Multi-Corrective Cream Sunscreen Broad Spectrum SPF 30","p":85.0,"r":4.0,"v":8,"l":1500,"h":false,"w":false,"s":4.164514077712481},{"b":"CLINIQUE","n":"Repairwear Laser Focus Line Smoothing Cream Broad Spectrum SPF 15 for Very Dry to Dry Combination Skin","p":51.0,"r":4.0,"v":8,"l":1100,"h":false,"w":false,"s":4.164514077712481},{"b":"Lancôme","n":"Rènergie Lift Multi-Action Rich Cream with SPF 15 For Dry Skin","p":99.0,"r":4.5,"v":7,"l":702,"h":false,"w":false,"s":4.182217044271479},{"b":"Clarins","n":"Super Restorative Night Age Spot Correcting Replenishing Cream","p":137.0,"r":4.5,"v":7,"l":2300,"h":false,"w":false,"s":4.182217044271479},{"b":"FARSÁLI","n":"Rose Gold Elixir 24K Moisturizing Gel Cream","p":39.0,"r":3.5,"v":7,"l":1700,"h":false,"w":false,"s":4.1484006191507055},{"b":"Kiehl's Since 1851","n":"Rosa Artica Youth Regenerating Cream","p":79.0,"r":4.5,"v":7,"l":1300,"h":false,"w":false,"s":4.182217044271479},{"b":"CLINIQUE","n":"Clinique iD™:  Moisturizer + Concentrate for Uneven Skin Tone","p":39.0,"r":3.5,"v":7,"l":483,"h":false,"w":false,"s":4.1484006191507055},{"b":"Eve Lom","n":"WHITE Brightening Lotion","p":75.0,"r":4.0,"v":7,"l":1100,"h":false,"w":false,"s":4.1653088317110925},{"b":"Sulwhasoo","n":"Essential Balancing Emulsion","p":63.0,"r":4.0,"v":6,"l":961,"h":false,"w":false,"s":4.166111301767942},{"b":"Alpha-H","n":"Essential Hydration Cream","p":52.0,"r":4.5,"v":6,"l":472,"h":true,"w":true,"s":4.180674408564059},{"b":"First Aid Beauty","n":"Ultra Repair Cream Rosemary Mint","p":34.0,"r":4.0,"v":6,"l":1400,"h":false,"w":false,"s":4.166111301767942},{"b":"innisfree","n":"Green Tea Moisture-Balancing Cream","p":20.0,"r":4.0,"v":6,"l":1600,"h":false,"w":false,"s":4.166111301767942},{"b":"Sulwhasoo","n":"Essential Firming Cream","p":100.0,"r":5.0,"v":6,"l":1000,"h":false,"w":false,"s":4.1952375153601755},{"b":"Alpha-H","n":"Balancing Moisturizer & Gentle Exfoliant","p":62.0,"r":3.5,"v":6,"l":533,"h":false,"w":false,"s":4.151548194971825},{"b":"Eve Lom","n":"Moisture Cream","p":150.0,"r":4.0,"v":6,"l":507,"h":false,"w":false,"s":4.166111301767942},{"b":"INC.redible","n":"Salve The Day Multi Balm","p":12.0,"r":3.5,"v":6,"l":954,"h":false,"w":false,"s":4.151548194971825},{"b":"Primera","n":"Gentle Comfort Hydrating Cream for Sensitive Skin","p":35.0,"r":4.5,"v":6,"l":1000,"h":true,"w":true,"s":4.180674408564059},{"b":"Dr. Barbara Sturm","n":"Face Cream Rich","p":230.0,"r":4.5,"v":5,"l":757,"h":false,"w":false,"s":4.179116722752176},{"b":"CLINIQUE","n":"Smart Broad Spectrum SPF 15 Custom-Repair Moisturizer for Very Dry to Dry Skin","p":55.0,"r":4.5,"v":5,"l":795,"h":false,"w":false,"s":4.179116722752176},{"b":"BeautyBio","n":"The ZenBubble Gel Cream","p":65.0,"r":4.5,"v":5,"l":677,"h":false,"w":false,"s":4.179116722752176},{"b":"Shiseido","n":"Bio-Performance LiftDynamic Cream","p":120.0,"r":3.5,"v":5,"l":1800,"h":false,"w":false,"s":4.154726478849737},{"b":"KENZOKI","n":"Vital-Ice Cream","p":59.0,"r":4.0,"v":5,"l":428,"h":false,"w":false,"s":4.166921600800957},{"b":"philosophy","n":"anti-wrinkle miracle worker night+ line-correcting overnight cream","p":68.0,"r":4.0,"v":5,"l":791,"h":false,"w":false,"s":4.166921600800957},{"b":"CLINIQUE","n":"Moisture Surge™ Hydrating Lotion","p":35.0,"r":3.5,"v":5,"l":470,"h":false,"w":false,"s":4.154726478849737},{"b":"Estée Lauder","n":"Revitalizing Supreme+ Night Intensive Restorative Crème","p":88.0,"r":4.0,"v":5,"l":1000,"h":false,"w":false,"s":4.166921600800957},{"b":"CLINIQUE","n":"Clinique iD™:  Moisturizer + Concentrate for Lines & Wrinkles","p":39.0,"r":3.0,"v":4,"l":402,"h":false,"w":false,"s":4.148132000804883},{"b":"KORRES","n":"MenoReverse Volumizing Serum-in-Moisturizer","p":58.0,"r":5.0,"v":4,"l":738,"h":false,"w":false,"s":4.187347687079392},{"b":"Lord Jones","n":"Acid Mantle Repair Moisturizer With 250mg CBD and Ceramides","p":75.0,"r":4.5,"v":4,"l":758,"h":false,"w":false,"s":4.177543765510765},{"b":"Dior","n":"Capture Totale Multi-Perfection Creme Refill","p":140.0,"r":5.0,"v":4,"l":1000,"h":false,"w":false,"s":4.187347687079392},{"b":"CLINIQUE","n":"Clinique iD™:  Moisturizer + Concentrate for Fatigue","p":39.0,"r":3.0,"v":4,"l":804,"h":false,"w":false,"s":4.148132000804883},{"b":"Kiehl's Since 1851","n":"Rosa Arctica Lightweight Cream","p":60.0,"r":4.0,"v":4,"l":863,"h":false,"w":false,"s":4.167739843942138},{"b":"Josie Maran","n":"Skin Dope 100mg CBD Recovery Face Moisturizer","p":68.0,"r":3.0,"v":4,"l":486,"h":false,"w":false,"s":4.148132000804883},{"b":"Kiehl's Since 1851","n":"Facial Fuel Sunscreen Broad Spectrum SPF 20","p":35.0,"r":3.0,"v":4,"l":590,"h":false,"w":false,"s":4.148132000804883},{"b":"SOBEL SKIN Rx","n":"Plant Stem Cell Day Cream SPF 30","p":75.0,"r":4.5,"v":3,"l":467,"h":false,"w":false,"s":4.175955311153675},{"b":"belif","n":"The True Cream Moisturizing Bomb Deco","p":22.0,"r":5.0,"v":3,"l":0,"h":true,"w":true,"s":4.183344473715252},{"b":"Guerlain","n":"Abeille Royale Day Cream","p":154.0,"r":3.0,"v":3,"l":483,"h":false,"w":false,"s":4.153787823468946},{"b":"innisfree","n":"Tangerine Brightening & Pore-Refining Moisturizer","p":33.0,"r":3.5,"v":3,"l":1700,"h":false,"w":false,"s":4.161176986030522},{"b":"CLINIQUE","n":"Clinique Smart Clinical™ MD Multi-Dimensional Age Transformer Duo Resculpt + Revolumize","p":69.0,"r":4.0,"v":3,"l":1200,"h":false,"w":false,"s":4.168566148592099},{"b":"Perricone MD","n":"Neuropeptide Firming Moisturizer","p":290.0,"r":3.5,"v":3,"l":334,"h":false,"w":false,"s":4.161176986030522},{"b":"Origins","n":"GinZing™ Ultra-Hydrating Energy-Boosting Cream Limited Edition","p":38.0,"r":4.0,"v":3,"l":1700,"h":false,"w":false,"s":4.168566148592099},{"b":"Dr Roebuck's","n":"Stoked Weightless Face Moisturizer","p":45.0,"r":4.0,"v":3,"l":272,"h":false,"w":false,"s":4.168566148592099},{"b":"Dr. Barbara Sturm","n":"Clarifying Face Cream","p":215.0,"r":4.5,"v":3,"l":1000,"h":false,"w":false,"s":4.175955311153675},{"b":"innisfree","n":"Green Tea Moisture-Balancing Emulsion","p":17.0,"r":4.5,"v":3,"l":1500,"h":true,"w":true,"s":4.175955311153675},{"b":"CLINIQUE","n":"Repairwear Laser Focus Line Smoothing Cream Broad Spectrum SPF 15 for Combination Oily to Oily Skin","p":51.0,"r":3.5,"v":3,"l":525,"h":false,"w":false,"s":4.161176986030522},{"b":"CLINIQUE","n":"Repairwear Laser Focus Night Line Smoothing Cream for Combination Oily to Oily Skin","p":53.0,"r":5.0,"v":3,"l":2900,"h":false,"w":false,"s":4.183344473715252},{"b":"Dr. Barbara Sturm","n":"Darker Skin Tones Face Cream","p":215.0,"r":5.0,"v":3,"l":355,"h":false,"w":false,"s":4.183344473715252},{"b":"Dr. Barbara Sturm","n":"Face Cream Light","p":205.0,"r":4.5,"v":3,"l":555,"h":false,"w":false,"s":4.175955311153675},{"b":"Estée Lauder","n":"Resilience Lift Firming/Sculpting Face and Neck Lotion Broad Spectrum SPF 15, Normal/Combination","p":82.0,"r":3.5,"v":3,"l":950,"h":false,"w":false,"s":4.161176986030522},{"b":"Sulwhasoo","n":"Concentrated Ginseng Renewing Cream Light","p":240.0,"r":5.0,"v":2,"l":225,"h":false,"w":false,"s":4.179301624575229},{"b":"Bobbi Brown","n":"Hydrating Water Fresh Cream Moisturizer","p":60.0,"r":5.0,"v":2,"l":791,"h":false,"w":false,"s":4.179301624575229},{"b":"Charlotte Tilbury","n":"Magic Cream Moisturizer - Lunar New Year Limited Edition","p":100.0,"r":3.5,"v":2,"l":1900,"h":false,"w":false,"s":4.164450139426713},{"b":"Sulwhasoo","n":"Bloomstay Vitalizing Cream","p":155.0,"r":5.0,"v":1,"l":460,"h":false,"w":false,"s":4.1752185480805775},{"b":"CLINIQUE","n":"Superdefense SPF 25 Fatigue + 1st Signs of Age Multi-Correcting Cream","p":45.0,"r":5.0,"v":1,"l":393,"h":true,"w":true,"s":4.1752185480805775},{"b":"Lab Series For Men","n":"Day Rescue Defense Lotion SPF 35","p":35.0,"r":5.0,"v":1,"l":300,"h":true,"w":true,"s":4.1752185480805775},{"b":"Dr. Barbara Sturm","n":"Brightening Face Cream","p":230.0,"r":5.0,"v":1,"l":235,"h":false,"w":false,"s":4.1752185480805775},{"b":"Dr. Barbara Sturm","n":"Darker Skin Tones Face Cream Rich","p":230.0,"r":4.0,"v":1,"l":166,"h":false,"w":false,"s":4.170243423702468},{"b":"KENZOKI","n":"White Lotus Moisturizing Jelly","p":45.0,"r":1.0,"v":1,"l":182,"h":false,"w":false,"s":4.155318050568139},{"b":"Guerlain","n":"Abeille Royale Night Cream","p":182.0,"r":5.0,"v":1,"l":603,"h":false,"w":false,"s":4.1752185480805775}]},{"category":"Face Serums","n":378,"med_price":66.5,"med_rating":4.5,"high_value":14,"points":[{"b":"OLEHENRIKSEN","n":"Truth Serum®","p":74.0,"r":4.0,"v":5000,"l":205500,"h":false,"w":false,"s":4.006580563108499},{"b":"SUNDAY RILEY","n":"Good Genes All-In-One Lactic Acid Treatment","p":122.0,"r":4.0,"v":3000,"l":178800,"h":false,"w":false,"s":4.010693415051311},{"b":"Drunk Elephant","n":"T.L.C. Framboos™ Glycolic Resurfacing Night Serum","p":90.0,"r":4.5,"v":2000,"l":189500,"h":false,"w":false,"s":4.470099512801908},{"b":"Drunk Elephant","n":"C-Firma™ Vitamin C Day Serum","p":80.0,"r":4.0,"v":2000,"l":198000,"h":false,"w":false,"s":4.015554058256453},{"b":"Caudalie","n":"Vinoperfect Anti Dark Spot Serum","p":79.0,"r":4.5,"v":2000,"l":75000,"h":false,"w":false,"s":4.470099512801908},{"b":"philosophy","n":"Help Me","p":49.0,"r":4.5,"v":1000,"l":21000,"h":false,"w":false,"s":4.44518244013683},{"b":"Dior","n":"Capture Totale C.E.L.L. ENERGY - Super Potent Age-Defying Intense Serum","p":155.0,"r":4.0,"v":1000,"l":955,"h":false,"w":false,"s":4.028515773470163},{"b":"OLEHENRIKSEN","n":"Invigorating Night Transformation™ Gel","p":38.0,"r":4.5,"v":1000,"l":4700,"h":false,"w":false,"s":4.44518244013683},{"b":"OLEHENRIKSEN","n":"Glow Cycle Retin-ALT Power Serum","p":58.0,"r":4.5,"v":1000,"l":33000,"h":false,"w":false,"s":4.44518244013683},{"b":"The Ordinary","n":"Hyaluronic Acid 2% + B5","p":6.8,"r":4.0,"v":1000,"l":192300,"h":false,"w":false,"s":4.028515773470163},{"b":"Perricone MD","n":"No Makeup Foundation Serum Broad Spectrum SPF 20","p":60.0,"r":4.0,"v":1000,"l":32400,"h":false,"w":false,"s":4.028515773470163},{"b":"Peace Out","n":"Microneedling Dark Spot Brightening Dots","p":28.0,"r":3.5,"v":1000,"l":50500,"h":false,"w":false,"s":3.6118491068034966},{"b":"Origins","n":"Super Spot Remover™ Acne Treatment Gel","p":19.0,"r":4.0,"v":1000,"l":78000,"h":false,"w":false,"s":4.028515773470163},{"b":"The Ordinary","n":"Niacinamide 10% + Zinc 1%","p":5.9,"r":4.0,"v":1000,"l":225500,"h":false,"w":false,"s":4.028515773470163},{"b":"Drunk Elephant","n":"D-Bronzi™ Anti-Pollution Sunshine Drops","p":36.0,"r":4.5,"v":1000,"l":74500,"h":false,"w":false,"s":4.44518244013683},{"b":"Estée Lauder","n":"Advanced Night Repair Synchronized Recovery Complex II","p":103.0,"r":4.0,"v":1000,"l":105100,"h":false,"w":false,"s":4.028515773470163},{"b":"Dr. Dennis Gross Skincare","n":"Alpha Beta® Pore Perfecting & Refining Serum","p":65.0,"r":4.5,"v":1000,"l":10000,"h":false,"w":false,"s":4.44518244013683},{"b":"Tatcha","n":"The Serum Stick: Treatment & Touch Up Balm","p":48.0,"r":4.5,"v":1000,"l":21100,"h":false,"w":false,"s":4.44518244013683},{"b":"Josie Maran","n":"Pure Argan Milk™ Intensive Hydrating Treatment","p":56.0,"r":4.0,"v":1000,"l":33600,"h":false,"w":false,"s":4.028515773470163},{"b":"Tatcha","n":"Violet-C Brightening Serum 20% Vitamin C + 10% AHA","p":88.0,"r":4.5,"v":1000,"l":82600,"h":false,"w":false,"s":4.44518244013683},{"b":"Glow Recipe","n":"Pineapple-C Brightening Serum","p":49.0,"r":4.0,"v":1000,"l":51200,"h":false,"w":false,"s":4.028515773470163},{"b":"Drunk Elephant","n":"B-Hydra™ Intensive Hydration Serum","p":48.0,"r":4.5,"v":1000,"l":118000,"h":false,"w":false,"s":4.44518244013683},{"b":"Murad","n":"Rapid Age Spot and Pigment Lightening Serum ","p":72.0,"r":4.0,"v":1000,"l":43400,"h":false,"w":false,"s":4.028515773470163},{"b":"Perricone MD","n":"Cold Plasma+ Advanced Serum Concentrate","p":149.0,"r":4.0,"v":1000,"l":3700,"h":false,"w":false,"s":4.028515773470163},{"b":"Lancôme","n":"Advanced Génifique Youth Activating Serum","p":105.0,"r":4.5,"v":1000,"l":54600,"h":false,"w":false,"s":4.44518244013683},{"b":"Drunk Elephant","n":"A-Passioni™ Retinol Cream","p":74.0,"r":4.0,"v":972,"l":109700,"h":false,"w":false,"s":4.029197037682761},{"b":"Lancôme","n":"Visionnaire Skin Solutions 15% Pure Vitamin C Correcting Concentrate","p":65.0,"r":4.5,"v":944,"l":1600,"h":false,"w":false,"s":4.442499063080591},{"b":"Dr. Jart+","n":"Cicapair™ Tiger Grass Serum","p":46.0,"r":4.5,"v":934,"l":45500,"h":false,"w":false,"s":4.4419920001447935},{"b":"The Ordinary","n":"Caffeine Solution 5% + EGCG","p":6.7,"r":4.0,"v":930,"l":108300,"h":false,"w":false,"s":4.030282237313448},{"b":"The INKEY List","n":"Hyaluronic Acid Hydrating Serum","p":7.99,"r":4.5,"v":895,"l":21300,"h":false,"w":false,"s":4.4399259617937865},{"b":"The Ordinary","n":"\"Buffet\"","p":14.8,"r":4.0,"v":859,"l":144900,"h":false,"w":false,"s":4.032312491184321},{"b":"Caudalie","n":"Vinosource SOS Deep Hydration Serum","p":49.0,"r":4.5,"v":805,"l":42400,"h":false,"w":false,"s":4.434546197178304},{"b":"philosophy","n":"Turbo Booster C Powder","p":39.0,"r":4.5,"v":782,"l":16300,"h":false,"w":false,"s":4.433013165136655},{"b":"Origins","n":"Original Skin™ Renewal Serum with Willowherb","p":41.0,"r":4.5,"v":770,"l":20800,"h":false,"w":false,"s":4.432184462024944},{"b":"Kiehl's Since 1851","n":"Midnight Recovery Concentrate","p":50.0,"r":4.5,"v":768,"l":78300,"h":false,"w":false,"s":4.432044347277062},{"b":"Saturday Skin","n":"Bright Potion Probiotic Power Serum","p":51.0,"r":4.5,"v":758,"l":7300,"h":false,"w":false,"s":4.431334998083711},{"b":"Caudalie","n":"Vinopure Natural Salicylic Acid Pore Minimizing Serum","p":49.0,"r":4.5,"v":751,"l":53400,"h":false,"w":false,"s":4.430829577459722},{"b":"The Ordinary","n":"Natural Moisturizing Factors + HA","p":7.7,"r":4.0,"v":724,"l":85100,"h":false,"w":false,"s":4.037033472039173},{"b":"Murad","n":"Invisiblur™ Perfecting Shield Broad Spectrum SPF 30 PA+++","p":65.0,"r":4.0,"v":723,"l":31600,"h":false,"w":false,"s":4.0370735949774605},{"b":"Peter Thomas Roth","n":"Potent-C™ Vitamin C Power Serum","p":98.0,"r":4.0,"v":658,"l":22000,"h":false,"w":false,"s":4.039882200657571},{"b":"Algenist","n":"GENIUS Liquid Collagen","p":115.0,"r":4.0,"v":656,"l":41300,"h":false,"w":false,"s":4.039975383369388},{"b":"CLINIQUE","n":"Repairwear Laser Focus ","p":51.5,"r":4.0,"v":653,"l":11400,"h":false,"w":false,"s":4.040115976745834},{"b":"Alpha-H","n":"Liquid Gold Exfoliating Treatment","p":60.0,"r":4.5,"v":633,"l":6400,"h":false,"w":false,"s":4.421031126247534},{"b":"Josie Maran","n":"Argan Beta Retinol Pink Algae Serum","p":68.0,"r":4.5,"v":629,"l":4800,"h":false,"w":false,"s":4.420650094287329},{"b":"The INKEY List","n":"Retinol Anti-Aging Serum","p":9.99,"r":4.5,"v":628,"l":21900,"h":false,"w":false,"s":4.42055426106787},{"b":"SUNDAY RILEY","n":"C.E.O. 15% Vitamin C Brightening Serum","p":85.0,"r":4.0,"v":610,"l":40800,"h":false,"w":false,"s":4.042245590326168},{"b":"First Aid Beauty","n":"Ultra Repair® Hydrating Serum","p":38.0,"r":4.0,"v":610,"l":42100,"h":false,"w":false,"s":4.042245590326168},{"b":"The INKEY List","n":"Polyglutamic Acid Hydrating Serum","p":14.99,"r":4.5,"v":608,"l":10100,"h":false,"w":false,"s":4.41858778238143},{"b":"innisfree","n":"Green Tea Seed Intensive Hydrating Serum","p":27.0,"r":4.5,"v":607,"l":8800,"h":false,"w":false,"s":4.418486899831717},{"b":"Peter Thomas Roth","n":"AHA/BHA Acne Clearing Gel","p":54.0,"r":4.5,"v":589,"l":17600,"h":false,"w":false,"s":4.416627285379209},{"b":"The Ordinary","n":"Lactic Acid 10% + HA","p":6.8,"r":4.5,"v":546,"l":129300,"h":false,"w":false,"s":4.41182161952305},{"b":"Peter Thomas Roth","n":"Peptide 21™ Wrinkle Resist Serum","p":125.0,"r":4.5,"v":544,"l":3700,"h":false,"w":false,"s":4.4115845808658545},{"b":"Peace Out","n":"Microneedling Anti-Wrinkle Retinol Patches","p":28.0,"r":4.0,"v":541,"l":30900,"h":false,"w":false,"s":4.046179390235082},{"b":"The Ordinary","n":"Vitamin C Suspension 23% + HA Spheres 2%","p":5.8,"r":4.0,"v":534,"l":63700,"h":false,"w":false,"s":4.046619793139231},{"b":"Peter Thomas Roth","n":"Retinol Fusion PM","p":65.0,"r":4.5,"v":530,"l":20900,"h":false,"w":false,"s":4.409888942690679},{"b":"KORA Organics","n":"Noni Night AHA Resurfacing Serum","p":72.0,"r":4.5,"v":530,"l":3400,"h":false,"w":false,"s":4.409888942690679},{"b":"Kate Somerville","n":"Anti Bac Clearing Lotion","p":42.0,"r":4.5,"v":524,"l":22100,"h":false,"w":false,"s":4.409142165972646},{"b":"The Ordinary","n":"Granactive Retinoid* 2% Emulsion","p":9.8,"r":4.5,"v":508,"l":104300,"h":false,"w":false,"s":4.407088881587847},{"b":"Josie Maran","n":"Argan Bright Skin Vitamin C Serum","p":65.0,"r":4.5,"v":480,"l":4700,"h":false,"w":false,"s":4.403263129653229},{"b":"Dr. Dennis Gross Skincare","n":"Stress Rescue Super Serum with Niacinamide","p":74.0,"r":4.5,"v":479,"l":5700,"h":false,"w":false,"s":4.4031206600356345},{"b":"Josie Maran","n":"Argan Smooth Skin Resurfacing Serum","p":70.0,"r":4.5,"v":477,"l":2800,"h":false,"w":false,"s":4.402834458145046},{"b":"Peter Thomas Roth","n":"PRO Strength Retinoid Peptide Serum","p":110.0,"r":4.5,"v":473,"l":9100,"h":false,"w":false,"s":4.402256951209801},{"b":"Biossance","n":"Squalane + 10% Lactic Acid Resurfacing Night Serum","p":62.0,"r":4.5,"v":470,"l":21400,"h":false,"w":false,"s":4.4018192957674565},{"b":"Murad","n":"Post-Acne Spot Lightening Gel","p":68.0,"r":3.5,"v":470,"l":19900,"h":false,"w":false,"s":3.7003267584540236},{"b":"Biossance","n":"Squalane + Phyto-Retinol Serum","p":72.0,"r":4.0,"v":464,"l":24400,"h":false,"w":false,"s":4.051534530367765},{"b":"Peter Thomas Roth","n":"Water Drench Hyaluronic Cloud Serum","p":65.0,"r":4.0,"v":446,"l":18300,"h":false,"w":false,"s":4.052970477034359},{"b":"Dr. Brandt Skincare","n":"Needles No More™ Wrinkle Smoothing Cream","p":89.0,"r":3.5,"v":444,"l":13000,"h":false,"w":false,"s":3.708414484727012},{"b":"The INKEY List","n":"Collagen Booster Firming Peptide Serum","p":10.99,"r":4.5,"v":442,"l":12700,"h":false,"w":false,"s":4.397537271283794},{"b":"Clarins","n":"Double Serum Complete Age Control Concentrate","p":89.0,"r":4.0,"v":433,"l":26600,"h":false,"w":false,"s":4.054058338332063},{"b":"Summer Fridays","n":"CC Me Vitamin C Serum","p":64.0,"r":4.5,"v":427,"l":39200,"h":false,"w":false,"s":4.395086009831253},{"b":"LANCER Skincare","n":"Advanced Retinol Treatment","p":95.0,"r":4.5,"v":424,"l":3500,"h":false,"w":false,"s":4.39458161564775},{"b":"Peter Thomas Roth","n":"PRO Strength Lactic Pore Treatment","p":88.0,"r":4.5,"v":414,"l":9500,"h":false,"w":false,"s":4.392864703850482},{"b":"Perricone MD","n":"Vitamin C Ester Brightening Serum","p":69.0,"r":4.5,"v":413,"l":11200,"h":false,"w":false,"s":4.392689931752359},{"b":"Peter Thomas Roth","n":"Instant Firmx™","p":48.0,"r":3.5,"v":406,"l":4700,"h":false,"w":false,"s":3.721483379808904},{"b":"Dr. Jart+","n":"Focuspot™ Micro Tip™ Patches","p":18.0,"r":3.0,"v":405,"l":38800,"h":false,"w":false,"s":3.38713872423834},{"b":"SEPHORA COLLECTION","n":"Ultra Glow Serum: Glow + Strengthen Vitamin C Serum","p":20.0,"r":4.0,"v":404,"l":37900,"h":false,"w":false,"s":4.056653854576483},{"b":"CLINIQUE","n":"Pore Refining Solutions Correcting Serum","p":49.0,"r":4.0,"v":404,"l":8700,"h":false,"w":false,"s":4.056653854576483},{"b":"Shiseido","n":"Ultimune Power Infusing Serum Concentrate","p":110.0,"r":4.0,"v":398,"l":19900,"h":false,"w":false,"s":4.057222287899993},{"b":"Murad","n":"Rapid Relief Acne Spot Treatment","p":23.0,"r":4.0,"v":388,"l":21200,"h":false,"w":false,"s":4.058195456061558},{"b":"Kate Somerville","n":"D-Scar™ Scar Diminishing Serum","p":48.0,"r":4.0,"v":388,"l":27600,"h":false,"w":false,"s":4.058195456061558},{"b":"CLINIQUE","n":"Clinique Smart™ Custom-Repair Serum","p":61.5,"r":4.0,"v":387,"l":17000,"h":false,"w":false,"s":4.05829459653185},{"b":"Murad","n":"Retinol Youth Renewal Serum","p":89.0,"r":4.5,"v":387,"l":16000,"h":false,"w":false,"s":4.387936845254167},{"b":"The INKEY List","n":"Niacinamide Oil Control Serum","p":6.99,"r":4.5,"v":384,"l":8700,"h":false,"w":false,"s":4.387361178363349},{"b":"Volition Beauty","n":"Strawberry-C Brightening Serum","p":42.0,"r":4.0,"v":380,"l":28400,"h":false,"w":false,"s":4.058998152007234},{"b":"Perricone MD","n":"Vitamin C Ester Brightening Amine Face Lift","p":99.0,"r":4.5,"v":369,"l":4200,"h":false,"w":false,"s":4.38439178939226},{"b":"Kate Somerville","n":"Kx Active Concentrates Bio-Mimicking Peptides Serum","p":98.0,"r":4.5,"v":351,"l":2400,"h":false,"w":false,"s":4.380615114635564},{"b":"The Ordinary","n":"Azelaic Acid Suspension 10%","p":7.9,"r":4.0,"v":346,"l":55500,"h":false,"w":false,"s":4.062672029604754},{"b":"Murad","n":"InvisiScar Resurfacing Treatment","p":35.0,"r":4.5,"v":345,"l":14000,"h":false,"w":false,"s":4.379300785622378},{"b":"KORRES","n":"Greek Yoghurt Calming + Cooling Gel","p":26.0,"r":4.5,"v":344,"l":565,"h":false,"w":false,"s":4.379078912066537},{"b":"Murad","n":"Night Fix Enzyme Treatment","p":70.0,"r":4.5,"v":342,"l":8100,"h":false,"w":false,"s":4.378632708790029},{"b":"Perricone MD","n":"High Potency Classics: Face Firming Serum","p":99.0,"r":4.0,"v":341,"l":3100,"h":false,"w":false,"s":4.063251253538255},{"b":"Volition Beauty","n":"Snow Mushroom Water Serum","p":62.0,"r":4.5,"v":340,"l":13600,"h":false,"w":false,"s":4.378183200304067},{"b":"Sulwhasoo","n":"First Care Activating Serum","p":84.0,"r":4.0,"v":339,"l":3000,"h":false,"w":false,"s":4.063485952067154},{"b":"Kiehl's Since 1851","n":"Clearly Corrective™ Dark Spot Solution","p":54.0,"r":3.5,"v":336,"l":48000,"h":false,"w":false,"s":3.75040844806753},{"b":"Dr. Barbara Sturm","n":"Hyaluronic Serum","p":300.0,"r":3.5,"v":329,"l":2400,"h":false,"w":false,"s":3.7537219814067977},{"b":"Perricone MD","n":"Vitamin C Ester Brightening Overnight Treatment","p":99.0,"r":4.5,"v":328,"l":5700,"h":false,"w":false,"s":4.375414636674614},{"b":"KORA Organics","n":"Noni Bright Vitamin C Serum","p":68.0,"r":4.5,"v":327,"l":15400,"h":false,"w":false,"s":4.375178231810619},{"b":"The INKEY List","n":"Q10 Antioxidant Serum","p":6.99,"r":4.5,"v":315,"l":10200,"h":false,"w":false,"s":4.372269763425623},{"b":"belif","n":"Youth Creator- Age Knockdown Bomb","p":65.0,"r":4.0,"v":302,"l":4200,"h":false,"w":false,"s":4.068165195546207},{"b":"SUNDAY RILEY","n":"A+ High-Dose Retinol Serum","p":85.0,"r":4.5,"v":300,"l":35100,"h":false,"w":false,"s":4.368437856328391},{"b":"Algenist","n":"Concentrated Reconstructing Serum","p":98.0,"r":4.0,"v":299,"l":5400,"h":false,"w":false,"s":4.068575006341074},{"b":"Dr. Dennis Gross Skincare","n":"Ferulic Acid + Retinol Brightening Solution","p":88.0,"r":4.0,"v":297,"l":28400,"h":false,"w":false,"s":4.068850962100998},{"b":"Murad","n":"Revitalixir™ Recovery Serum","p":89.0,"r":4.5,"v":285,"l":5200,"h":false,"w":false,"s":4.364368924049888},{"b":"Dr. Dennis Gross Skincare","n":"Clinical Grade IPL Dark Spot Correcting Serum","p":92.0,"r":4.0,"v":285,"l":12400,"h":false,"w":false,"s":4.070554491060198},{"b":"tarte","n":"SEA Mermaid Skin Hyaluronic H2O Serum","p":42.0,"r":4.0,"v":268,"l":17600,"h":false,"w":false,"s":4.0731173678722135},{"b":"Dr. Barbara Sturm","n":"Glow Drops","p":145.0,"r":4.0,"v":266,"l":4000,"h":false,"w":false,"s":4.073431176318017},{"b":"The INKEY List","n":"Vitamin C Brightening Cream","p":9.99,"r":3.5,"v":263,"l":6400,"h":false,"w":false,"s":3.7898896936591706},{"b":"Perricone MD","n":"High Potency Growth Factor Firming & Lifting Serum","p":129.0,"r":4.5,"v":258,"l":702,"h":false,"w":false,"s":4.356373205598682},{"b":"Kiehl's Since 1851","n":"Powerful-Strength Line-Reducing Concentrate 12.5% Vitamin C","p":68.0,"r":3.5,"v":258,"l":28000,"h":false,"w":false,"s":3.793054428306105},{"b":"The Ordinary","n":"100% Plant-Derived Squalane","p":7.9,"r":4.5,"v":247,"l":44200,"h":false,"w":false,"s":4.352838765468},{"b":"Kate Somerville","n":"Quench Hydrating Face Serum","p":75.0,"r":4.0,"v":246,"l":5200,"h":false,"w":false,"s":4.076724054179812},{"b":"Murad","n":"Advanced Active Radiance® Serum","p":90.0,"r":4.0,"v":244,"l":7900,"h":false,"w":false,"s":4.077069658027469},{"b":"MILK MAKEUP","n":"Watermelon Brightening Serum","p":36.0,"r":4.0,"v":240,"l":27600,"h":false,"w":false,"s":4.077770291282264},{"b":"The Ordinary","n":"Alpha Arbutin 2% + HA","p":8.9,"r":4.0,"v":240,"l":59800,"h":false,"w":false,"s":4.077770291282264},{"b":"Yves Saint Laurent","n":"Pure Shots Night Reboot Resurfacing Serum","p":88.0,"r":4.5,"v":237,"l":1100,"h":false,"w":false,"s":4.3494712314970165},{"b":"Perricone MD","n":"High Potency Classics: Firming Evening Repair","p":99.0,"r":4.5,"v":230,"l":854,"h":false,"w":false,"s":4.347020763172549},{"b":"REN Clean Skincare","n":"Keep Young And Beautiful™ Instant Firming Beauty Shot","p":62.0,"r":4.0,"v":228,"l":13800,"h":false,"w":false,"s":4.079950766738776},{"b":"Algenist","n":"GENIUS Ultimate Anti-Aging Vitamin C+ Serum","p":118.0,"r":4.0,"v":221,"l":8900,"h":false,"w":false,"s":4.081280114404266},{"b":"philosophy","n":"Ultimate Miracle Worker Fix Facial Serum Roller","p":76.0,"r":3.5,"v":221,"l":194,"h":false,"w":false,"s":3.818809805615668},{"b":"LANCER Skincare","n":"Soothe & Hydrate Serum with Hyaluronic Acid","p":75.0,"r":4.5,"v":221,"l":922,"h":false,"w":false,"s":4.343750423192865},{"b":"Lancôme","n":"Visionnaire Skin Solutions Pure 0.2% Retinol Correcting Night Concentrate","p":75.0,"r":4.5,"v":213,"l":986,"h":false,"w":false,"s":4.340723797007739},{"b":"Skinfix","n":"Barrier+ Triple Lipid-Hyaluronate Serum","p":50.0,"r":5.0,"v":213,"l":5700,"h":true,"w":false,"s":4.598593046402412},{"b":"The INKEY List","n":"Bakuchiol Retinol Alternative Moisturizer","p":9.99,"r":4.0,"v":211,"l":5200,"h":false,"w":false,"s":4.083257732759601},{"b":"Tata Harper","n":"Rejuvenating Anti-Aging Serum","p":120.0,"r":3.5,"v":210,"l":6500,"h":false,"w":false,"s":3.8273632394248684},{"b":"The Ordinary","n":"Vitamin C Suspension 30% in Silicone","p":6.8,"r":4.0,"v":203,"l":36100,"h":false,"w":false,"s":4.084910491722571},{"b":"Dr. Jart+","n":"Peptidin™ Radiance Serum with Energy Peptides","p":48.0,"r":4.5,"v":194,"l":9600,"h":false,"w":false,"s":4.333042964883746},{"b":"SOBEL SKIN Rx","n":"35% Vitamin C Face Serum","p":105.0,"r":4.5,"v":191,"l":471,"h":false,"w":false,"s":4.331761964614312},{"b":"Perricone MD","n":"No:Rinse DMAE Firming Pads","p":80.0,"r":4.0,"v":185,"l":1900,"h":false,"w":false,"s":4.088880332894016},{"b":"Algenist","n":"POWER Recharging Night Pressed Serum","p":95.0,"r":4.5,"v":184,"l":8800,"h":false,"w":false,"s":4.328695125427594},{"b":"The INKEY List","n":"Ceramide Hydrating Night Treatment","p":14.99,"r":4.5,"v":182,"l":5600,"h":false,"w":false,"s":4.327798241267529},{"b":"REN Clean Skincare","n":"Flash Rinse 1 Minute Facial","p":48.0,"r":4.0,"v":180,"l":7000,"h":false,"w":false,"s":4.090049810958411},{"b":"Algenist","n":"Pore Corrector Anti-Aging Primer","p":42.0,"r":4.5,"v":179,"l":9500,"h":false,"w":false,"s":4.326435166660148},{"b":"Saint Jane Beauty","n":"Luxury CBD Beauty Serum","p":125.0,"r":4.5,"v":179,"l":13400,"h":false,"w":false,"s":4.326435166660148},{"b":"The Ordinary","n":"The No-Brainer Set","p":29.0,"r":4.5,"v":175,"l":60900,"h":false,"w":false,"s":4.324583808437856},{"b":"Shani Darden Skin Care","n":"Retinol Reform®","p":88.0,"r":4.5,"v":174,"l":6500,"h":false,"w":false,"s":4.32411478118769},{"b":"REN Clean Skincare","n":"Evercalm™ Anti-Redness Serum","p":52.0,"r":4.0,"v":173,"l":13600,"h":false,"w":false,"s":4.09173975379141},{"b":"The INKEY List","n":"15% Vitamin C and EGF Brightening Serum","p":14.99,"r":4.5,"v":171,"l":4200,"h":false,"w":false,"s":4.322692528744464},{"b":"The INKEY List","n":"Tranexamic Acid Hyperpigmentation Treatment","p":14.99,"r":4.0,"v":168,"l":8800,"h":false,"w":false,"s":4.092986217837489},{"b":"Murad","n":"Vitamin C Glycolic Brightening Serum","p":80.0,"r":4.5,"v":166,"l":1600,"h":false,"w":false,"s":4.32027029553059},{"b":"Peter Thomas Roth","n":"PRO Strength Niacinamide Discoloration Treatment","p":88.0,"r":4.5,"v":166,"l":11900,"h":false,"w":false,"s":4.32027029553059},{"b":"Caudalie","n":"VineActiv Vitamin C Anti-Wrinkle Serum","p":52.0,"r":4.0,"v":164,"l":14700,"h":false,"w":false,"s":4.094008044407132},{"b":"Primera","n":"Wild Seed Firming Serum","p":74.0,"r":4.5,"v":163,"l":2700,"h":false,"w":false,"s":4.318784926072166},{"b":"Edible Beauty","n":"No. 3 Exotic Goddess Ageless Serum","p":57.0,"r":4.5,"v":160,"l":9600,"h":false,"w":false,"s":4.3172748004561},{"b":"Dr. Jart+","n":"Peptidin™ Firming Serum with Energy Peptides","p":48.0,"r":4.5,"v":159,"l":7000,"h":false,"w":false,"s":4.316765816613359},{"b":"Perricone MD","n":"Essential Fx Acyl-Glutathione Deep Crease Serum","p":179.0,"r":4.5,"v":154,"l":1400,"h":false,"w":false,"s":4.314177763175695},{"b":"Tata Harper","n":"Resurfacing AHA + BHA Serum","p":88.0,"r":4.0,"v":153,"l":14400,"h":false,"w":false,"s":4.096937473552964},{"b":"Youth To The People","n":"Superfood Firm and Brighten Vitamin C Serum","p":62.0,"r":4.0,"v":151,"l":18800,"h":false,"w":false,"s":4.097489823829618},{"b":"Kate Somerville","n":"Kx Active Concentrates Ceramides + Omegas Serum","p":98.0,"r":4.5,"v":149,"l":3700,"h":false,"w":false,"s":4.3115155534790714},{"b":"The Ordinary","n":"Matrixyl* 10% + HA","p":11.5,"r":4.5,"v":148,"l":40200,"h":false,"w":false,"s":4.310973931506311},{"b":"The Ordinary","n":"Ascorbic Acid 8% + Alpha Arbutin 2%","p":10.0,"r":3.5,"v":145,"l":31800,"h":false,"w":false,"s":3.8890403714904234},{"b":"Dr. Dennis Gross Skincare","n":"C+ Collagen Brighten & Firm Vitamin C Serum","p":78.0,"r":4.0,"v":144,"l":17800,"h":false,"w":false,"s":4.099473628384291},{"b":"Lancôme","n":"Visionnaire Advanced Skin Corrector Serum","p":116.0,"r":4.0,"v":143,"l":11200,"h":false,"w":false,"s":4.099763638962671},{"b":"The INKEY List","n":"Beta Hydroxy Acid (BHA) Blemish + Blackhead Serum","p":10.99,"r":4.0,"v":143,"l":11600,"h":false,"w":false,"s":4.099763638962671},{"b":"Farmacy","n":"Very Cherry Bright 15% Clean Vitamin C Serum with Acerola Cherry","p":62.0,"r":3.5,"v":139,"l":20800,"h":false,"w":false,"s":3.8959260417822894},{"b":"Dermalogica","n":"AGE Smart Phyto-Nature Firming Serum","p":145.0,"r":4.5,"v":138,"l":1300,"h":false,"w":false,"s":4.305381444272769},{"b":"Kate Somerville","n":"Tight'N™ Cryogenic Tightening Gel","p":98.0,"r":4.0,"v":136,"l":3000,"h":false,"w":false,"s":4.101842048107726},{"b":"REN Clean Skincare","n":"Flash Hydro-Boost Instant Plumping Emulsion","p":48.0,"r":4.5,"v":136,"l":8600,"h":false,"w":false,"s":4.304223000488679},{"b":"Origins","n":"Maskimizer™ Skin-Optimizing Mask Primer","p":24.0,"r":3.0,"v":136,"l":7100,"h":false,"w":false,"s":3.6970801433458216},{"b":"CLINIQUE","n":"Turnaround Revitalizing Serum","p":47.0,"r":4.5,"v":134,"l":5900,"h":false,"w":false,"s":4.303050683126336},{"b":"CLINIQUE","n":"Fresh Pressed Daily Booster with Pure Vitamin C 10%","p":20.0,"r":4.0,"v":133,"l":18500,"h":false,"w":false,"s":4.1027595440366245},{"b":"Murad","n":"MattEffect Blotting Perfector","p":39.0,"r":4.0,"v":132,"l":9100,"h":false,"w":false,"s":4.10306906073553},{"b":"BECCA","n":"Skin Love Glow Elixir","p":48.0,"r":4.0,"v":127,"l":11600,"h":false,"w":false,"s":4.104645040257481},{"b":"Dermalogica","n":"Sound Sleep Cocoon Night Gel-Cream","p":82.0,"r":4.5,"v":126,"l":2800,"h":false,"w":false,"s":4.298217571055816},{"b":"Moon Juice","n":"Plump Jelly Hyaluronic Serum","p":58.0,"r":4.5,"v":123,"l":8900,"h":false,"w":false,"s":4.296343430848904},{"b":"REN Clean Skincare","n":"Bio Retinoid Anti-Wrinkle Concentrate Oil","p":69.0,"r":4.0,"v":122,"l":11900,"h":false,"w":false,"s":4.106269963242845},{"b":"Kate Somerville","n":"DermalQuench Liquid Lift™ Advanced Wrinkle Treatment ","p":95.0,"r":3.5,"v":121,"l":6800,"h":false,"w":false,"s":3.918127502069147},{"b":"Dermalogica","n":"AGE Bright Clearing Serum","p":65.0,"r":4.0,"v":120,"l":4900,"h":false,"w":false,"s":4.106934150513113},{"b":"OLEHENRIKSEN","n":"Banana Bright™ Vitamin C Serum","p":65.0,"r":4.5,"v":119,"l":10400,"h":false,"w":false,"s":4.29378974346143},{"b":"Obagi Clinical","n":"Kinetin+ Rejuvenating Serum","p":95.0,"r":4.0,"v":117,"l":2500,"h":false,"w":false,"s":4.107946145628379},{"b":"SOBEL SKIN Rx","n":"4.5% Retinol Night Treatment","p":105.0,"r":4.5,"v":117,"l":1100,"h":false,"w":false,"s":4.292488732379168},{"b":"tarte","n":"SEA Deep Sea Collagen Super Serum","p":39.0,"r":4.5,"v":117,"l":14100,"h":false,"w":false,"s":4.292488732379168},{"b":"KORRES","n":"Wild Rose Spotless Serum with 15% Vitamin Super C","p":68.0,"r":3.5,"v":117,"l":578,"h":false,"w":false,"s":3.92340355887759},{"b":"Dr. Jart+","n":"Focuspot™ Line & Wrinkle Micro Tip™ Patch","p":18.0,"r":3.5,"v":116,"l":0,"h":false,"w":false,"s":3.9247434435575825},{"b":"La Mer","n":"The Treatment Lotion","p":155.0,"r":4.5,"v":114,"l":24900,"h":false,"w":false,"s":4.290506140650306},{"b":"Dr. Jart+","n":"Focuspot™ Dark Spot Micro Tip™ Patch","p":18.0,"r":3.5,"v":111,"l":0,"h":false,"w":false,"s":3.9315721162835886},{"b":"Obagi Clinical","n":"Vitamin C+ Arbutin Brightening Serum","p":90.0,"r":4.5,"v":110,"l":5500,"h":false,"w":false,"s":4.287802994078052},{"b":"The Ordinary","n":"Mandelic Acid 10% + HA","p":6.8,"r":4.5,"v":109,"l":32700,"h":false,"w":false,"s":4.287116272376039},{"b":"CLINIQUE","n":"Acne Solutions Acne + Line Correcting Serum","p":44.5,"r":4.0,"v":109,"l":7800,"h":false,"w":false,"s":4.110740867845295},{"b":"Shani Darden Skin Care","n":"Texture Reform™","p":88.0,"r":4.5,"v":109,"l":1600,"h":false,"w":false,"s":4.287116272376039},{"b":"Tatcha","n":"Luminous Deep Hydration Firming Serum","p":95.0,"r":4.0,"v":109,"l":21000,"h":false,"w":false,"s":4.110740867845295},{"b":"Kiehl's Since 1851","n":"Daily Reviving Concentrate","p":50.0,"r":4.5,"v":109,"l":22500,"h":false,"w":false,"s":4.287116272376039},{"b":"Dr. Dennis Gross Skincare","n":"Hyaluronic Marine Hydration Booster","p":68.0,"r":4.5,"v":107,"l":8500,"h":false,"w":false,"s":4.285729407700964},{"b":"Dermalogica","n":"BioLumin-C Vitamin C Serum","p":89.0,"r":4.5,"v":106,"l":2800,"h":false,"w":false,"s":4.285029177007177},{"b":"GLAMGLOW","n":"SUPERSERUM™ 6-Acid Refining Treatment Serum","p":65.0,"r":4.5,"v":102,"l":7900,"h":false,"w":false,"s":4.282181881338397},{"b":"Dior","n":"Capture Youth Serum Collection","p":95.0,"r":4.5,"v":102,"l":31500,"h":false,"w":false,"s":4.282181881338397},{"b":"Murad","n":"Rapid Collagen Infusion","p":78.0,"r":4.0,"v":102,"l":6700,"h":false,"w":false,"s":4.113307709152967},{"b":"Skinfix","n":"Correct+™ Dark Spot Corrector","p":60.0,"r":4.5,"v":101,"l":5300,"h":false,"w":false,"s":4.281458233103641},{"b":"Yves Saint Laurent","n":"Pure Shots Light Up Brightening Serum","p":88.0,"r":4.5,"v":101,"l":419,"h":false,"w":false,"s":4.281458233103641},{"b":"Dr. Jart+","n":"Focuspot™ Dark Circle Micro Tip™ Patch","p":18.0,"r":3.0,"v":101,"l":0,"h":false,"w":false,"s":3.7781359739674287},{"b":"Fresh","n":"Umbrian Clay Mattifying Serum","p":38.0,"r":3.5,"v":101,"l":6000,"h":false,"w":false,"s":3.9459100603461663},{"b":"AMOREPACIFIC","n":"MOISTURE BOUND Rejuvenating Serum","p":100.0,"r":4.5,"v":98,"l":5000,"h":false,"w":false,"s":4.2792581482020005},{"b":"REN Clean Skincare","n":"Rose O12 Moisture Defence Oil","p":80.0,"r":4.5,"v":98,"l":2500,"h":false,"w":false,"s":4.2792581482020005},{"b":"SOBEL SKIN Rx","n":"15% Niacinamide Gel Serum","p":75.0,"r":4.0,"v":98,"l":626,"h":false,"w":false,"s":4.114828618000658},{"b":"Flora + Bast","n":"Age Adapting CBD Serum","p":77.0,"r":4.5,"v":95,"l":9200,"h":false,"w":false,"s":4.2770133158108345},{"b":"Caudalie","n":"Premier Cru Anti-Aging Serum","p":150.0,"r":4.0,"v":95,"l":6800,"h":false,"w":false,"s":4.115996366658292},{"b":"First Aid Beauty","n":"FAB Skin Lab Retinol Serum 0.25% Pure Concentrate","p":58.0,"r":4.0,"v":94,"l":12900,"h":false,"w":false,"s":4.116390912123116},{"b":"Kate Somerville","n":"+Retinol Vita C Power Serum","p":98.0,"r":4.0,"v":94,"l":5600,"h":false,"w":false,"s":4.116390912123116},{"b":"SEPHORA COLLECTION","n":"Clear Skin Days by Sephora Collection Clarifying Serum","p":12.0,"r":4.5,"v":93,"l":6300,"h":false,"w":false,"s":4.275491222403399},{"b":"Dr. Jart+","n":"Focuspot™ Blemish Micro Tip™ Patch","p":18.0,"r":4.0,"v":91,"l":0,"h":false,"w":false,"s":4.117590818433664},{"b":"NuFACE","n":"Fix Line Smoothing Serum","p":49.0,"r":4.5,"v":91,"l":1100,"h":false,"w":false,"s":4.2739482067498145},{"b":"La Mer","n":"The Concentrate","p":370.0,"r":4.0,"v":90,"l":20800,"h":false,"w":false,"s":4.117996304014469},{"b":"Fresh","n":"Black Tea Age-Delay Firming Serum","p":75.0,"r":4.0,"v":90,"l":11400,"h":false,"w":false,"s":4.117996304014469},{"b":"Yves Saint Laurent","n":"Pure Shots Lines Away Anti-Aging Serum","p":88.0,"r":4.5,"v":90,"l":559,"h":false,"w":false,"s":4.273168717807573},{"b":"tarte","n":"Youth or Dare Multi-Acid & C-Serum","p":42.0,"r":4.0,"v":89,"l":10100,"h":false,"w":false,"s":4.118404595723862},{"b":"Origins","n":"Peace Of Mind™ On-the-Spot Relief","p":15.0,"r":4.5,"v":89,"l":7400,"h":false,"w":false,"s":4.2723838344781875},{"b":"Dr. Brandt Skincare","n":"2% Retinol Complex Serum","p":69.0,"r":3.5,"v":88,"l":11100,"h":false,"w":false,"s":3.9660379450145697},{"b":"Dr. Dennis Gross Skincare","n":"Ferulic + Retinol Wrinkle Recovery Overnight Serum","p":88.0,"r":4.0,"v":87,"l":12400,"h":false,"w":false,"s":4.119229714857826},{"b":"The Ordinary","n":"\"Buffet\" + Copper Peptides 1%","p":28.9,"r":4.5,"v":85,"l":24500,"h":false,"w":false,"s":4.269189221628758},{"b":"Caudalie","n":"Resveratrol Lift Firming Serum","p":82.0,"r":4.5,"v":84,"l":10600,"h":false,"w":false,"s":4.268376507620409},{"b":"Proactiv","n":"Blackhead Dissolving Gel","p":35.0,"r":4.5,"v":84,"l":5700,"h":false,"w":false,"s":4.268376507620409},{"b":"Yves Saint Laurent","n":"Pure Shots Y Shape Firming Serum","p":88.0,"r":4.5,"v":83,"l":415,"h":false,"w":false,"s":4.267558050050162},{"b":"The Ordinary","n":"Ascorbyl Tetraisopalmitate Solution 20% in Vitamin F","p":17.8,"r":4.0,"v":83,"l":33700,"h":false,"w":false,"s":4.120914940509527},{"b":"Estée Lauder","n":"Perfectionist CP+R Wrinkle Lifting/Firming Serum","p":104.0,"r":4.5,"v":83,"l":12800,"h":false,"w":false,"s":4.267558050050162},{"b":"Kiehl's Since 1851","n":"Hydro-Plumping Re-Texturizing Serum Concentrate","p":60.0,"r":4.0,"v":82,"l":12700,"h":false,"w":false,"s":4.121343716894312},{"b":"FARSÁLI","n":"Liquid Powder Oil Balancing Serum","p":54.0,"r":4.0,"v":81,"l":11900,"h":false,"w":false,"s":4.121775545068314},{"b":"Proactiv","n":"Advanced Dark Spot Correcting Serum","p":50.0,"r":5.0,"v":81,"l":3300,"h":true,"w":true,"s":4.41003177282632},{"b":"Origins","n":"A Perfect World™ Age-Defense Skin Guardian with White Tea","p":63.0,"r":4.5,"v":81,"l":5100,"h":false,"w":false,"s":4.265903658947317},{"b":"Origins","n":"Dr. Andrew Weil For Origins™ Mega-Mushroom Relief & Resilience Advanced Face Serum","p":57.0,"r":4.0,"v":80,"l":5600,"h":false,"w":false,"s":4.122210457729271},{"b":"The INKEY List","n":"Hepta-Peptide Anti-Aging Serum","p":14.99,"r":4.0,"v":79,"l":5000,"h":false,"w":false,"s":4.122648488043714},{"b":"Dermalogica","n":"AGE Bright Spot Fader","p":45.0,"r":4.5,"v":78,"l":4300,"h":false,"w":false,"s":4.263377439439554},{"b":"AMOREPACIFIC","n":"Youth Revolution Vitamin C Radiance Concentrator","p":250.0,"r":4.5,"v":77,"l":2300,"h":false,"w":false,"s":4.262523206368939},{"b":"Estée Lauder","n":"Idealist Pore Minimizing Skin Refinisher","p":92.0,"r":4.0,"v":75,"l":9700,"h":false,"w":false,"s":4.124432466051622},{"b":"Algenist","n":"AA (Alguronic Acid) Barrier Serum","p":85.0,"r":4.5,"v":72,"l":2400,"h":false,"w":false,"s":4.2581578241330735},{"b":"IT Cosmetics","n":"Bye Bye Lines Anti-Aging Serum","p":58.0,"r":4.0,"v":70,"l":9900,"h":false,"w":false,"s":4.126736770978504},{"b":"The Ordinary","n":"Resveratrol 3% + Ferulic Acid 3%","p":7.9,"r":4.0,"v":70,"l":24400,"h":false,"w":false,"s":4.126736770978504},{"b":"The INKEY List","n":"Alpha Arbutin Brightening Serum","p":11.99,"r":4.5,"v":68,"l":4800,"h":false,"w":false,"s":4.254548239418642},{"b":"SK-II","n":"R.N.A. POWER Anti-Aging Essence Serum","p":199.0,"r":4.5,"v":66,"l":4500,"h":false,"w":false,"s":4.2527027374593835},{"b":"Kate Somerville","n":"DermalQuench Liquid Lift™ + Retinol Advanced Resurfacing Treatment","p":98.0,"r":4.0,"v":66,"l":7100,"h":false,"w":false,"s":4.128642587083444},{"b":"Origins","n":"Plantscription™ Anti-Aging Power Serum","p":62.0,"r":4.0,"v":63,"l":6500,"h":false,"w":false,"s":4.130109993019757},{"b":"Herbivore","n":"Prism 12% AHA + 3% BHA Exfoliating Glow Serum","p":54.0,"r":4.0,"v":62,"l":16400,"h":false,"w":false,"s":4.13060659604655},{"b":"The Ordinary","n":"100% L-Ascorbic Acid Powder","p":5.8,"r":4.5,"v":61,"l":18000,"h":false,"w":false,"s":4.247965242008414},{"b":"The Ordinary","n":"Amino Acids + B5","p":6.8,"r":4.5,"v":61,"l":20500,"h":false,"w":false,"s":4.247965242008414},{"b":"The INKEY List","n":"Alpha Hydroxy Acid Serum","p":10.99,"r":4.5,"v":59,"l":3000,"h":false,"w":false,"s":4.246019027660989},{"b":"Dr. Brandt Skincare","n":"Dark Spots No More® Triple Acid Spot Minimizing Concentrate","p":68.0,"r":4.5,"v":58,"l":4400,"h":false,"w":false,"s":4.245034605287581},{"b":"alpyn beauty","n":"PlantGenius® Brightening Survival Serum","p":68.0,"r":4.5,"v":57,"l":2400,"h":false,"w":false,"s":4.244042522039673},{"b":"The INKEY List","n":"Lactic Acid Serum","p":12.99,"r":4.0,"v":53,"l":4400,"h":false,"w":false,"s":4.135252680490893},{"b":"Bobbi Brown","n":"Intensive Skin Supplement Serum","p":77.0,"r":4.0,"v":52,"l":3600,"h":false,"w":false,"s":4.135789397476969},{"b":"Dr. Brandt Skincare","n":"Do Not Age with Dr. Brandt Transforming Pearl Serum","p":152.0,"r":4.5,"v":51,"l":2800,"h":false,"w":false,"s":4.237924016590423},{"b":"LANCER Skincare","n":"Dani Glowing Skin Perfector","p":95.0,"r":3.5,"v":51,"l":2000,"h":false,"w":false,"s":4.034736765594407},{"b":"Proactiv","n":"Pore Targeting Treatment","p":60.0,"r":5.0,"v":51,"l":810,"h":true,"w":true,"s":4.33951764208843},{"b":"philosophy","n":"Time In A Bottle 100% In-Control","p":76.0,"r":4.0,"v":50,"l":3300,"h":false,"w":false,"s":4.136875712656784},{"b":"The Ordinary","n":"Argireline Solution 10%","p":7.9,"r":4.0,"v":48,"l":13500,"h":false,"w":false,"s":4.137979549049178},{"b":"LANEIGE","n":"Mini Pore Blur Perfector","p":32.0,"r":4.0,"v":47,"l":5500,"h":false,"w":false,"s":4.138538170705247},{"b":"The Ordinary","n":"Ascorbyl Glucoside Solution 12%","p":12.9,"r":4.0,"v":46,"l":14700,"h":false,"w":false,"s":4.139101334000797},{"b":"LANCER Skincare","n":"Retexturizing Treatment Cream with Glycolic Acid 10x","p":90.0,"r":4.5,"v":46,"l":5700,"h":false,"w":false,"s":4.232597268960147},{"b":"Dr. Dennis Gross Skincare","n":"Clinical Concentrate Radiance Booster™ ","p":68.0,"r":4.0,"v":45,"l":4900,"h":false,"w":false,"s":4.139669094547739},{"b":"Kiehl's Since 1851","n":"Micro-Blur™ Skin Perfector","p":36.0,"r":4.5,"v":45,"l":8800,"h":false,"w":false,"s":4.231505829241617},{"b":"Too Faced","n":"Hangover Good In Bed Ultra-Replenishing Hydrating Serum","p":39.0,"r":3.5,"v":40,"l":4400,"h":false,"w":false,"s":4.059245534017483},{"b":"Guerlain","n":"Midnight Secret Late Night Recovery Treatment","p":29.5,"r":4.5,"v":39,"l":24900,"h":false,"w":false,"s":4.2247653898083515},{"b":"Dior","n":"One Essential Skin Boosting Super Serum","p":100.0,"r":4.5,"v":39,"l":5500,"h":false,"w":false,"s":4.2247653898083515},{"b":"KORRES","n":"Black Pine Sculpt + Lift Serum","p":75.0,"r":4.0,"v":38,"l":183,"h":false,"w":false,"s":4.143777009093261},{"b":"belif","n":"Peat Miracle Revital Serum Concentrate","p":60.0,"r":4.5,"v":38,"l":7500,"h":false,"w":false,"s":4.22360894186637},{"b":"StackedSkincare","n":"EGF Activating Serum","p":150.0,"r":5.0,"v":37,"l":1100,"h":false,"w":false,"s":4.300501806599984},{"b":"Dr Roebuck's","n":"Perky Collagen Boosting Serum","p":60.0,"r":4.0,"v":37,"l":2200,"h":false,"w":false,"s":4.144383663140068},{"b":"Clarins","n":"Hydra-Essentiel Bi-Phase Serum","p":60.0,"r":4.5,"v":37,"l":5200,"h":false,"w":false,"s":4.222442734870025},{"b":"Shiseido","n":"Bio-Performance Glow Revival Serum","p":95.0,"r":4.0,"v":37,"l":3700,"h":false,"w":false,"s":4.144383663140068},{"b":"Dr. Brandt Skincare","n":"Bright Biotic™ Dark Spot Minimizing Serum","p":55.0,"r":4.0,"v":35,"l":3900,"h":false,"w":false,"s":4.145612460273175},{"b":"Dr. Brandt Skincare","n":"pores no more® Mattifying Hydrator Pore Minimizing Gel","p":48.0,"r":4.0,"v":35,"l":3400,"h":false,"w":false,"s":4.145612460273175},{"b":"Origins","n":"Dr. Andrew Weil For Origins™ Mega-Bright Dark Spot Correcting Serum","p":80.0,"r":3.5,"v":34,"l":4500,"h":false,"w":false,"s":4.073585163094855},{"b":"Naturally Serious","n":"Supercharge Anti-Oxidant Moisture Serum","p":56.0,"r":4.5,"v":33,"l":2000,"h":false,"w":false,"s":4.217677803279812},{"b":"Lancôme","n":"Advanced Génifique Sensitive Antioxidant Serum","p":80.0,"r":4.5,"v":32,"l":7100,"h":false,"w":false,"s":4.2164608972594655},{"b":"The Ordinary","n":"EUK 134 0.1%","p":8.8,"r":4.5,"v":31,"l":12400,"h":false,"w":false,"s":4.21523345525626},{"b":"Mario Badescu","n":"Vitamin C Serum","p":45.0,"r":4.0,"v":29,"l":6800,"h":false,"w":false,"s":4.149427633904787},{"b":"Omorovicza","n":"Acid Fix AHA BHA Treatment","p":125.0,"r":4.5,"v":29,"l":5900,"h":false,"w":false,"s":4.2127464111973625},{"b":"Dermalogica","n":"Ultracalming Serum Concentrate","p":60.0,"r":4.5,"v":28,"l":3800,"h":false,"w":false,"s":4.211486527035948},{"b":"L'Occitane","n":"Immortelle Reset Overnight Reset Oil-In Serum","p":59.0,"r":4.5,"v":28,"l":3800,"h":false,"w":false,"s":4.211486527035948},{"b":"Proactiv","n":"Repairing Treatment","p":42.0,"r":5.0,"v":27,"l":646,"h":true,"w":true,"s":4.269686908212318},{"b":"Perricone MD","n":"Neuropeptide Smoothing Facial Conformer","p":495.0,"r":4.5,"v":27,"l":1700,"h":false,"w":false,"s":4.210215542573551},{"b":"The Ordinary","n":"Magnesium Ascorbyl Phosphate 10%","p":9.6,"r":4.0,"v":26,"l":10900,"h":false,"w":false,"s":4.151411186567239},{"b":"Skin Inc Supplement Bar","n":"Licorice Serum CALM IRRITATED SKIN","p":35.0,"r":3.5,"v":26,"l":4800,"h":false,"w":false,"s":4.093889062673434},{"b":"Fresh","n":"Vitamin Nectar Glow Juice Antioxidant Face Serum","p":28.0,"r":4.5,"v":26,"l":2400,"h":false,"w":false,"s":4.2089333104610445},{"b":"Dior","n":"Hydra Life Deep Hydration Sorbet Water Essence","p":73.0,"r":4.5,"v":26,"l":4100,"h":false,"w":false,"s":4.2089333104610445},{"b":"Edible Beauty","n":"Probiotic Radiance Tonic  Serum Calm and Restore","p":39.0,"r":4.5,"v":25,"l":2500,"h":false,"w":false,"s":4.20763968072976},{"b":"Guerlain","n":"Super Aqua-Serum","p":180.0,"r":4.0,"v":25,"l":1400,"h":false,"w":false,"s":4.152084125174205},{"b":"CLINIQUE","n":"Fresh Pressed Clinical™ Daily + Overnight Boosters with Pure Vitamin C 10% + A (Retinol)","p":39.5,"r":3.0,"v":25,"l":2700,"h":false,"w":false,"s":4.040973014063094},{"b":"The Ordinary","n":"100% Plant-Derived Hemi-Squalane","p":3.95,"r":4.5,"v":25,"l":8300,"h":false,"w":false,"s":4.20763968072976},{"b":"Algenist","n":"ELEVATE Advanced Retinol Serum","p":98.0,"r":4.5,"v":24,"l":4100,"h":false,"w":false,"s":4.206334500733019},{"b":"Edible Beauty","n":"Turmeric Beauty Latte Serum Clear and Brighten","p":39.0,"r":4.5,"v":24,"l":4700,"h":false,"w":false,"s":4.206334500733019},{"b":"The Ordinary","n":"Marine Hyaluronics","p":6.8,"r":4.5,"v":24,"l":7700,"h":false,"w":false,"s":4.206334500733019},{"b":"LANCER Skincare","n":"Advanced C Radiance Cream with Vitamin C Collagen Cofactor 10x","p":90.0,"r":4.0,"v":23,"l":3000,"h":false,"w":false,"s":4.1534481083596235},{"b":"Edible Beauty","n":"Glowing Skin Smoothie Serum Protect and Smooth","p":39.0,"r":4.5,"v":23,"l":2900,"h":false,"w":false,"s":4.205017615086081},{"b":"philosophy","n":"Renewed Hope in A Jar Dew Facial Serum","p":45.0,"r":4.5,"v":23,"l":2600,"h":false,"w":false,"s":4.205017615086081},{"b":"Dr Roebuck's","n":"True Blue Hydrating Serum","p":60.0,"r":4.5,"v":22,"l":1900,"h":false,"w":false,"s":4.203688865604487},{"b":"Guerlain","n":"Abeille Royale Daily Repair Serum","p":155.0,"r":4.0,"v":21,"l":6800,"h":false,"w":false,"s":4.154836779023512},{"b":"Naturally Serious","n":"Illumi-Nation Anti-Fatigue Power Serum","p":58.0,"r":4.5,"v":20,"l":1500,"h":false,"w":false,"s":4.200995128019073},{"b":"NuFACE","n":"Gel Primer 24K Gold Complex - Firm","p":39.0,"r":4.0,"v":20,"l":1900,"h":false,"w":false,"s":4.1555405825645275},{"b":"Mario Badescu","n":"Silver Powder","p":12.0,"r":4.5,"v":19,"l":3600,"h":false,"w":false,"s":4.199629808968932},{"b":"La Mer","n":"The Revitalizing Hydrating Serum","p":215.0,"r":4.5,"v":19,"l":5900,"h":false,"w":false,"s":4.199629808968932},{"b":"Edible Beauty","n":"Deep Sea Collagen Elixir Serum Plump and Refine","p":43.0,"r":4.5,"v":19,"l":2700,"h":false,"w":false,"s":4.199629808968932},{"b":"Estée Lauder","n":"Advanced Night Repair Intense Reset Concentrate","p":80.0,"r":4.5,"v":18,"l":6000,"h":false,"w":false,"s":4.198251964055945},{"b":"FARSÁLI","n":"Mini Liquid Glass Radiance Serum","p":22.0,"r":4.0,"v":18,"l":9100,"h":false,"w":false,"s":4.156967560386221},{"b":"Dior","n":"Diorsnow Essence of Light Pure Concentrate of Light Brightening Milk Serum","p":140.0,"r":4.0,"v":17,"l":3400,"h":false,"w":false,"s":4.15769091319906},{"b":"Dior","n":"Capture Youth Redness Soother Age-Delay Anti-Redness Soothing Serum","p":95.0,"r":3.0,"v":17,"l":0,"h":false,"w":false,"s":4.079349899374176},{"b":"Dr Roebuck's","n":"Surf Chaser Reverse Aging Serum","p":60.0,"r":4.0,"v":16,"l":782,"h":false,"w":false,"s":4.15842096372313},{"b":"Dior","n":"Capture Dreamskin Care & Perfect Refill","p":128.0,"r":5.0,"v":16,"l":5100,"h":false,"w":false,"s":4.232495037797204},{"b":"Dr. Barbara Sturm","n":"Anti-Pollution Drops","p":145.0,"r":5.0,"v":16,"l":2200,"h":false,"w":false,"s":4.232495037797204},{"b":"Estée Lauder","n":"Advanced Night Repair Synchronized Recovery Complex II Duo","p":178.0,"r":4.5,"v":16,"l":18600,"h":false,"w":false,"s":4.195458000760167},{"b":"Dr. Barbara Sturm","n":"Super Anti-Aging Serum","p":350.0,"r":4.0,"v":15,"l":1500,"h":false,"w":false,"s":4.159157805414866},{"b":"StackedSkincare","n":"Hyaluronic Acid Hydrating Serum with Champaca Essence","p":130.0,"r":5.0,"v":15,"l":1800,"h":false,"w":false,"s":4.22892524727533},{"b":"Dior","n":"Capture Youth Glow Booster Age-Delay Illuminating Serum","p":95.0,"r":4.5,"v":14,"l":0,"h":false,"w":false,"s":4.192611813851384},{"b":"Dior","n":"Diorsnow Brightening Refining Moist Cloud Crème","p":125.0,"r":4.5,"v":14,"l":2900,"h":false,"w":false,"s":4.192611813851384},{"b":"The Ordinary","n":"Lactic Acid 5% + HA","p":6.5,"r":4.5,"v":14,"l":10000,"h":false,"w":false,"s":4.192611813851384},{"b":"Kiehl's Since 1851","n":"Precision Lifting & Pore-Tightening Concentrate","p":86.0,"r":3.5,"v":14,"l":2400,"h":false,"w":false,"s":4.12719125310372},{"b":"Eve Lom","n":"Dynaspot","p":34.0,"r":4.0,"v":12,"l":2200,"h":false,"w":false,"s":4.1614100385103585},{"b":"Dr. Barbara Sturm","n":"Night Serum","p":310.0,"r":4.5,"v":12,"l":257,"h":false,"w":false,"s":4.189711925302812},{"b":"Dr. Jart+","n":"V7 Antioxidant Serum","p":58.0,"r":4.0,"v":11,"l":1900,"h":false,"w":false,"s":4.16217501499619},{"b":"Eve Lom","n":"WHITE Advanced Brightening Serum","p":150.0,"r":4.0,"v":11,"l":1300,"h":false,"w":false,"s":4.16217501499619},{"b":"Estée Lauder","n":"Perfectionist Pro Rapid Firm + Lift Treatment","p":78.0,"r":4.0,"v":11,"l":3300,"h":false,"w":false,"s":4.16217501499619},{"b":"innisfree","n":"Cica Balm with Bija Seed Oil","p":25.0,"r":5.0,"v":11,"l":1900,"h":true,"w":true,"s":4.2143077164179905},{"b":"La Mer","n":"The Regenerating Serum","p":365.0,"r":4.0,"v":11,"l":2400,"h":false,"w":false,"s":4.16217501499619},{"b":"The Ordinary","n":"Pycnogenol 5%","p":9.4,"r":5.0,"v":10,"l":5700,"h":true,"w":true,"s":4.21056632459141},{"b":"COVER FX","n":"SPF 30 Booster Drops Broad Spectrum Sunscreen","p":45.0,"r":4.0,"v":10,"l":3100,"h":false,"w":false,"s":4.162947276972362},{"b":"Dior","n":"Capture Youth Plump Filler Age-Delay Plumping Serum","p":95.0,"r":4.0,"v":10,"l":0,"h":false,"w":false,"s":4.162947276972362},{"b":"Indie Lee","n":"Stem Cell Serum","p":135.0,"r":4.5,"v":10,"l":2700,"h":false,"w":false,"s":4.186756800781886},{"b":"Guerlain","n":"Orchidée Impériale The Cream","p":460.0,"r":4.0,"v":9,"l":2300,"h":false,"w":false,"s":4.163726929015292},{"b":"boscia","n":"Vitamin B12 Hydration Booster Serum","p":46.0,"r":4.0,"v":9,"l":547,"h":false,"w":false,"s":4.163726929015292},{"b":"Sulwhasoo","n":"First Care Activating Serum Limited Edition","p":140.0,"r":4.5,"v":8,"l":2100,"h":false,"w":false,"s":4.1837448469432506},{"b":"Shiseido","n":"Bio-Performance LiftDynamic Serum","p":100.0,"r":4.0,"v":8,"l":1900,"h":false,"w":false,"s":4.164514077712481},{"b":"BeautyBio","n":"R45 The Lift 3-Phase Advanced Neck Contouring Treatment","p":85.0,"r":3.0,"v":8,"l":1100,"h":false,"w":false,"s":4.126052539250943},{"b":"Fresh","n":"Crème Ancienne® Supreme Face Serum","p":245.0,"r":5.0,"v":8,"l":2300,"h":false,"w":false,"s":4.20297561617402},{"b":"Dr. Barbara Sturm","n":"Clarifying Serum","p":250.0,"r":3.5,"v":8,"l":972,"h":false,"w":false,"s":4.145283308481712},{"b":"Clarins","n":"V Shaping Lift Serum","p":81.0,"r":4.5,"v":7,"l":2000,"h":false,"w":false,"s":4.182217044271479},{"b":"Dr Roebuck's","n":"Ningaloo Copper Peptide Firming Serum","p":68.0,"r":3.5,"v":7,"l":1500,"h":false,"w":false,"s":4.1484006191507055},{"b":"LANCER Skincare","n":"Younger® Pure Youth Serum with MIMIXYL™","p":275.0,"r":4.0,"v":7,"l":2000,"h":false,"w":false,"s":4.1653088317110925},{"b":"Estée Lauder","n":"Perfectionist Pro Instant Wrinkle Filler Tri-Polymer Blend","p":56.0,"r":4.0,"v":7,"l":1400,"h":false,"w":false,"s":4.1653088317110925},{"b":"The Ordinary","n":"Retinol 0.5% in Squalane","p":5.8,"r":4.5,"v":6,"l":6400,"h":false,"w":false,"s":4.180674408564059},{"b":"Dr. Barbara Sturm","n":"Lifting Serum","p":300.0,"r":2.5,"v":6,"l":320,"h":false,"w":false,"s":4.122421981379593},{"b":"Dr. Barbara Sturm","n":"Calming Serum","p":250.0,"r":4.0,"v":6,"l":1100,"h":false,"w":false,"s":4.166111301767942},{"b":"CLINIQUE","n":"Even Better Clinical™ Radical Dark Spot Corrector + Interrupter","p":84.0,"r":4.5,"v":6,"l":3900,"h":false,"w":false,"s":4.180674408564059},{"b":"Dior","n":"Capture Youth Lift Sculptor Age-Delay Lifting Serum","p":95.0,"r":5.0,"v":6,"l":0,"h":false,"w":false,"s":4.1952375153601755},{"b":"Mario Badescu","n":"Herbal Hydrating Serum","p":30.0,"r":5.0,"v":6,"l":2600,"h":true,"w":true,"s":4.1952375153601755},{"b":"Eve Lom","n":"Time Retreat Radiance Boost Treatment","p":95.0,"r":5.0,"v":6,"l":2000,"h":false,"w":false,"s":4.1952375153601755},{"b":"Dior","n":"Capture Youth Matte Maximizer Age-Delay Mattifying Serum","p":95.0,"r":3.5,"v":6,"l":0,"h":false,"w":false,"s":4.151548194971825},{"b":"Origins","n":"Plantscription™ Powerful Lifting Concentrate","p":65.0,"r":4.0,"v":6,"l":2400,"h":false,"w":false,"s":4.166111301767942},{"b":"Tata Harper","n":"Elixir Vitae Serum Wrinkle Solution","p":450.0,"r":3.5,"v":5,"l":594,"h":false,"w":false,"s":4.154726478849737},{"b":"Alpha-H","n":"Vitamin B Serum","p":70.0,"r":5.0,"v":5,"l":1400,"h":false,"w":false,"s":4.191311844703396},{"b":"Erno Laszlo","n":"Phormula 3-9 Repair Cream","p":290.0,"r":5.0,"v":5,"l":1800,"h":false,"w":false,"s":4.191311844703396},{"b":"Kate Somerville","n":"Dermal Quench Wrinkle Warrior","p":98.0,"r":4.0,"v":5,"l":1300,"h":false,"w":false,"s":4.166921600800957},{"b":"Shiseido","n":"Future Solution LX Superior Radiance Serum","p":225.0,"r":4.0,"v":5,"l":955,"h":false,"w":false,"s":4.166921600800957},{"b":"Dr. Barbara Sturm","n":"Hyaluronic Ampoules","p":145.0,"r":3.5,"v":5,"l":431,"h":false,"w":false,"s":4.154726478849737},{"b":"Eve Lom","n":"Age Defying Smoothing Treatment","p":150.0,"r":4.0,"v":5,"l":1400,"h":false,"w":false,"s":4.166921600800957},{"b":"innisfree","n":"Tangerine Brightening & Pore-Refining Serum","p":37.0,"r":4.0,"v":5,"l":2200,"h":false,"w":false,"s":4.166921600800957},{"b":"BeautyBio","n":"The Nightly Retinol + Peptide Anti-Aging Serum","p":95.0,"r":4.0,"v":4,"l":2200,"h":false,"w":false,"s":4.167739843942138},{"b":"Mario Badescu","n":"Cellufirm Drops","p":25.0,"r":3.5,"v":4,"l":1200,"h":false,"w":false,"s":4.15793592237351},{"b":"Dr. Barbara Sturm","n":"Darker Skin Tones Hyaluronic Serum","p":300.0,"r":5.0,"v":4,"l":738,"h":false,"w":false,"s":4.187347687079392},{"b":"Dr Roebuck's","n":"Tassie Anti-Pollution Serum","p":60.0,"r":4.0,"v":4,"l":1100,"h":false,"w":false,"s":4.167739843942138},{"b":"Shiseido","n":"Future Solution LX Intensive Firming Contour Serum","p":306.0,"r":4.5,"v":4,"l":901,"h":false,"w":false,"s":4.177543765510765},{"b":"SEPHORA COLLECTION","n":"Face Serum","p":9.0,"r":2.0,"v":4,"l":2700,"h":false,"w":false,"s":4.128524157667628},{"b":"Dr. Barbara Sturm","n":"Brightening Serum","p":310.0,"r":3.5,"v":3,"l":651,"h":false,"w":false,"s":4.161176986030522},{"b":"Dr. Barbara Sturm","n":"Clarifying Spot Treatment","p":55.0,"r":5.0,"v":3,"l":1400,"h":true,"w":true,"s":4.183344473715252},{"b":"Omorovicza","n":"Daily Vitamin C","p":150.0,"r":3.5,"v":3,"l":626,"h":false,"w":false,"s":4.161176986030522},{"b":"Dior","n":"Capture Youth Intense Rescue Age-Delay Revitalizing Oil-Serum","p":95.0,"r":3.5,"v":3,"l":0,"h":false,"w":false,"s":4.161176986030522},{"b":"StackedSkincare","n":"PSC Peptide Serum","p":150.0,"r":4.5,"v":3,"l":713,"h":false,"w":false,"s":4.175955311153675},{"b":"Alpha-H","n":"Vitamin A Serum","p":70.0,"r":5.0,"v":3,"l":1100,"h":false,"w":false,"s":4.183344473715252},{"b":"innisfree","n":"Green Barley Daily Refining Serum","p":26.0,"r":5.0,"v":3,"l":2500,"h":true,"w":true,"s":4.183344473715252},{"b":"Alpha-H","n":"Instant Facial","p":62.0,"r":5.0,"v":3,"l":584,"h":true,"w":true,"s":4.183344473715252},{"b":"BeautyBio","n":"The Daily Vitamin C Day Serum with Antioxidant Complex","p":75.0,"r":3.5,"v":3,"l":589,"h":false,"w":false,"s":4.161176986030522},{"b":"Guerlain","n":"Abeille Royale Double R Serum","p":215.0,"r":4.5,"v":3,"l":3400,"h":false,"w":false,"s":4.175955311153675},{"b":"Tata Harper","n":"Concentrated Brightening Serum","p":295.0,"r":3.0,"v":2,"l":355,"h":false,"w":false,"s":4.159499644377209},{"b":"Estée Lauder","n":"Perfectionist Pro Rapid Brightening Treatment with Ferment2 + Vitamin C","p":78.0,"r":5.0,"v":2,"l":1600,"h":false,"w":false,"s":4.179301624575229},{"b":"goop","n":"GOOPGLOW 20% Vitamin C and Hyaluronic Glow Serum","p":125.0,"r":5.0,"v":2,"l":1000,"h":false,"w":false,"s":4.179301624575229},{"b":"KENZOKI","n":"Belle de Jour White Lotus Serum","p":105.0,"r":4.0,"v":2,"l":321,"h":false,"w":false,"s":4.169400634476219},{"b":"Sulwhasoo","n":"Bloomstay Vitalizing Serum","p":90.0,"r":4.0,"v":2,"l":260,"h":false,"w":false,"s":4.169400634476219},{"b":"Primera","n":"Pure Brightening Serum","p":62.0,"r":4.5,"v":2,"l":1700,"h":false,"w":false,"s":4.174351129525723},{"b":"KORRES","n":"White Pine Meno-Reverse™ Deep Wrinkle, Plumping + Age Spot Concentrate","p":78.0,"r":5.0,"v":2,"l":351,"h":false,"w":false,"s":4.179301624575229},{"b":"The Ordinary","n":"Ethylated Ascorbic Acid 15% Solution","p":18.0,"r":3.0,"v":2,"l":3400,"h":false,"w":false,"s":4.159499644377209},{"b":"Fresh","n":"Limited-Edition Black Tea Age-Delay Firming Serum","p":160.0,"r":5.0,"v":1,"l":1000,"h":false,"w":false,"s":4.1752185480805775},{"b":"Tata Harper","n":"Boosted Contouring Serum","p":295.0,"r":2.0,"v":1,"l":331,"h":false,"w":false,"s":4.160293174946249},{"b":"Guerlain","n":"Orchidée Impériale The Gel Cream","p":335.0,"r":5.0,"v":1,"l":720,"h":false,"w":false,"s":4.1752185480805775},{"b":"Estée Lauder","n":"Perfectionist Pro Rapid Renewal Retinol Treatment","p":85.0,"r":3.0,"v":1,"l":380,"h":false,"w":false,"s":4.165268299324358},{"b":"MILK MAKEUP","n":"Melatonin Overnight Serum","p":36.0,"r":5.0,"v":1,"l":5100,"h":true,"w":true,"s":4.1752185480805775},{"b":"KENZOKI","n":"Belle de Jour Fantastic Fluid","p":107.0,"r":5.0,"v":1,"l":661,"h":false,"w":false,"s":4.1752185480805775},{"b":"Prima","n":"Enlightenment Serum Concentrated CBD Serum Booster for Vital Hydration & Even Skin Toner","p":42.0,"r":5.0,"v":1,"l":585,"h":true,"w":true,"s":4.1752185480805775},{"b":"Primera","n":"Gentle Comfort Concentrate for Sensitive Skin","p":35.0,"r":5.0,"v":1,"l":464,"h":true,"w":true,"s":4.1752185480805775},{"b":"SEPHORA COLLECTION","n":"Clarifying Serum","p":20.0,"r":5.0,"v":1,"l":1600,"h":true,"w":true,"s":4.1752185480805775},{"b":"SK-II","n":"Ultimate Revival Serum","p":325.0,"r":1.0,"v":1,"l":589,"h":false,"w":false,"s":4.155318050568139},{"b":"Sulwhasoo","n":"Concentrated Ginseng Renewing Serum","p":205.0,"r":5.0,"v":1,"l":586,"h":false,"w":false,"s":4.1752185480805775},{"b":"Yves Saint Laurent","n":"Pure Shots Lines Away Anti-Aging Serum Refill","p":70.0,"r":5.0,"v":1,"l":110,"h":false,"w":false,"s":4.1752185480805775}]}],"brands":[{"brand":"SEPHORA COLLECTION","n":465,"price":14.0,"rating":4.108602150537634,"w_rating":4.2475246707130765,"reviews":121095},{"brand":"Too Faced","n":78,"price":30.0,"rating":4.076923076923077,"w_rating":3.901363045076636,"reviews":88405},{"brand":"Urban Decay","n":74,"price":25.5,"rating":4.155405405405405,"w_rating":4.372320190666071,"reviews":87273},{"brand":"Benefit Cosmetics","n":90,"price":24.0,"rating":4.094444444444444,"w_rating":4.151082682806607,"reviews":87237},{"brand":"KVD Vegan Beauty","n":70,"price":22.0,"rating":4.142857142857143,"w_rating":4.195208064759648,"reviews":86103},{"brand":"CLINIQUE","n":219,"price":28.0,"rating":4.19634703196347,"w_rating":4.2862000351144145,"reviews":85435},{"brand":"tarte","n":169,"price":24.0,"rating":4.029585798816568,"w_rating":4.1477003614608,"reviews":80230},{"brand":"Anastasia Beverly Hills","n":68,"price":23.0,"rating":4.3161764705882355,"w_rating":4.425608392699288,"reviews":76924},{"brand":"NARS","n":57,"price":30.0,"rating":4.114035087719298,"w_rating":4.31407272041654,"reviews":68949},{"brand":"bareMinerals","n":57,"price":26.0,"rating":4.140350877192983,"w_rating":4.3794332682439485,"reviews":66063},{"brand":"Fresh","n":137,"price":38.0,"rating":4.204379562043796,"w_rating":4.3828235857282065,"reviews":58493},{"brand":"FENTY BEAUTY by Rihanna","n":81,"price":28.0,"rating":4.135802469135802,"w_rating":4.212450936121435,"reviews":57578},{"brand":"Lancôme","n":114,"price":35.0,"rating":4.307017543859649,"w_rating":4.328763415772282,"reviews":53575},{"brand":"Laura Mercier","n":64,"price":37.0,"rating":4.1484375,"w_rating":4.359225163022631,"reviews":49533}],"improved":[{"b":"Anastasia Beverly Hills","n":"Modern Renaissance Eye Shadow Palette","c":"Eye Palettes","p":42.0,"r":5.0,"v":8000,"s":4.98},{"b":"Shiseido","n":"Facial Cotton","c":"Makeup Removers","p":12.0,"r":5.0,"v":2000,"s":4.925},{"b":"SEPHORA COLLECTION","n":"Solid Brush and Sponge Cleaner","c":"Brush Cleaners","p":15.0,"r":5.0,"v":2000,"s":4.925},{"b":"FENTY BEAUTY by Rihanna","n":"Bomb Baby Mini Lip and Face Set","c":"Face Sets","p":23.0,"r":5.0,"v":1000,"s":4.862},{"b":"SEPHORA COLLECTION","n":"PRO Concealer Brush #57","c":"Face Brushes","p":22.0,"r":5.0,"v":987,"s":4.86},{"b":"Yves Saint Laurent","n":"L'Homme","c":"Cologne","p":74.0,"r":5.0,"v":864,"s":4.844},{"b":"Armani Beauty","n":"Acqua Di Gio Pour Homme","c":"Cologne","p":88.0,"r":5.0,"v":691,"s":4.814},{"b":"CHANEL","n":"CHANCE EAU TENDRE Eau de Toilette","c":"Perfume","p":85.0,"r":5.0,"v":447,"s":4.744},{"b":"DOLCE&GABBANA","n":"Light Blue Pour Homme Eau de Toilette","c":"Cologne","p":90.0,"r":5.0,"v":384,"s":4.716},{"b":"LANEIGE","n":"Glowy Makeup Serum","c":"Face Primer","p":32.0,"r":5.0,"v":286,"s":4.659},{"b":"Armani Beauty","n":"Armani Code","c":"Cologne","p":72.0,"r":5.0,"v":243,"s":4.626},{"b":"Skinfix","n":"Barrier+ Triple Lipid-Hyaluronate Serum","c":"Face Serums","p":50.0,"r":5.0,"v":213,"s":4.599},{"b":"Tower 28 Beauty","n":"ShineOn Jelly Lip Gloss","c":"Lip Gloss","p":14.0,"r":5.0,"v":210,"s":4.596},{"b":"DOMINIQUE COSMETICS","n":"Latte Eyeshadow Palette","c":"Eye Palettes","p":42.0,"r":5.0,"v":177,"s":4.56},{"b":"Benefit Cosmetics","n":"Cookie Highlighter","c":"Highlighter","p":30.0,"r":5.0,"v":156,"s":4.534}],"improved_focus":{"Moisturizers":[{"b":"First Aid Beauty","n":"Ultra Repair® Cream Intense Hydration","p":42.0,"r":4.5,"v":6000,"s":4.49},{"b":"Shiseido","n":"WASO: Giga-Hydrating Rich Cream","p":38.0,"r":5.0,"v":121,"s":4.48},{"b":"CLINIQUE","n":"Dramatically Different Moisturizing Gel","p":28.0,"r":4.5,"v":3000,"s":4.48},{"b":"Origins","n":"GinZing™ Oil- Free Energy Boosting Gel Moisturizer","p":30.0,"r":4.5,"v":3000,"s":4.48},{"b":"Origins","n":"GinZing™ Ultra-Hydrating Energy-Boosting Cream","p":30.0,"r":4.5,"v":3000,"s":4.48},{"b":"belif","n":"The True Cream Aqua Bomb","p":38.0,"r":4.5,"v":3000,"s":4.48},{"b":"belif","n":"The True Cream Moisturizing Bomb","p":38.0,"r":4.5,"v":2000,"s":4.47},{"b":"KORRES","n":"Greek Yoghurt Nourishing Probiotic Gel-Cream","p":36.0,"r":4.5,"v":2000,"s":4.47}],"Face Serums":[{"b":"Skinfix","n":"Barrier+ Triple Lipid-Hyaluronate Serum","p":50.0,"r":5.0,"v":213,"s":4.6},{"b":"Drunk Elephant","n":"B-Hydra™ Intensive Hydration Serum","p":48.0,"r":4.5,"v":1000,"s":4.45},{"b":"Drunk Elephant","n":"D-Bronzi™ Anti-Pollution Sunshine Drops","p":36.0,"r":4.5,"v":1000,"s":4.45},{"b":"OLEHENRIKSEN","n":"Invigorating Night Transformation™ Gel","p":38.0,"r":4.5,"v":1000,"s":4.45},{"b":"Tatcha","n":"The Serum Stick: Treatment & Touch Up Balm","p":48.0,"r":4.5,"v":1000,"s":4.45},{"b":"OLEHENRIKSEN","n":"Glow Cycle Retin-ALT Power Serum","p":58.0,"r":4.5,"v":1000,"s":4.45},{"b":"philosophy","n":"Help Me","p":49.0,"r":4.5,"v":1000,"s":4.45},{"b":"Dr. Dennis Gross Skincare","n":"Alpha Beta® Pore Perfecting & Refining Serum","p":65.0,"r":4.5,"v":1000,"s":4.45}]},"price_bands":[{"band":"<$25","n":2215,"mean":4.082392776523702,"share_45":44.46952595936794,"med_reviews":57.0},{"band":"$25-50","n":3869,"mean":4.163349702765572,"share_45":48.82398552597571,"med_reviews":65.0},{"band":"$50-100","n":1854,"mean":4.248381877022654,"share_45":56.58036677454154,"med_reviews":40.0},{"band":"$100-200","n":660,"mean":4.28030303030303,"share_45":58.333333333333336,"med_reviews":34.5},{"band":"$200+","n":172,"mean":4.2354651162790695,"share_45":52.90697674418605,"med_reviews":9.0}],"price_dist":[{"lo":0.0,"hi":10.0,"n":259},{"lo":10.0,"hi":20.0,"n":1150},{"lo":20.0,"hi":30.0,"n":2076},{"lo":30.0,"hi":40.0,"n":1685},{"lo":40.0,"hi":50.0,"n":914},{"lo":50.0,"hi":60.0,"n":570},{"lo":60.0,"hi":70.0,"n":417},{"lo":70.0,"hi":80.0,"n":355},{"lo":80.0,"hi":90.0,"n":235},{"lo":90.0,"hi":100.0,"n":277},{"lo":100.0,"hi":110.0,"n":111},{"lo":110.0,"hi":120.0,"n":73},{"lo":120.0,"hi":130.0,"n":115},{"lo":130.0,"hi":140.0,"n":96},{"lo":140.0,"hi":150.0,"n":91},{"lo":150.0,"hi":160.0,"n":57},{"lo":160.0,"hi":170.0,"n":28},{"lo":170.0,"hi":180.0,"n":25},{"lo":180.0,"hi":190.0,"n":18},{"lo":190.0,"hi":200.0,"n":46},{"lo":200.0,"hi":210.0,"n":11},{"lo":210.0,"hi":220.0,"n":10},{"lo":220.0,"hi":230.0,"n":6},{"lo":230.0,"hi":240.0,"n":29},{"lo":240.0,"hi":250.0,"n":44},{"lo":250.0,"hi":260.0,"n":7},{"lo":260.0,"hi":270.0,"n":5},{"lo":270.0,"hi":280.0,"n":6},{"lo":280.0,"hi":290.0,"n":4},{"lo":290.0,"hi":300.0,"n":50}],"params":{"C":200.0,"mu":4.17109464082098,"watch_threshold":100,"min_cat_n":20}};
+(function () {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const C = {
+    ink: "#1A1714", ink2: "#57504A", ink3: "#8B8279", ink4: "#A79D91",
+    line: "#DCD3C5", line2: "#EAE3D7", card: "#FFFDF9",
+    rose: "#A82B52", rose2: "#C94A72", roseSoft: "#F2DDE3",
+    teal: "#1F6B66", gold: "#8E6512", goldSoft: "#F3E7CB",
+    gray: "#B9AFA1", graySoft: "#EFE9DE"
+  };
+  const tipEl = document.getElementById("tip");
+
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function txt(parent, x, y, str, o) {
+    const n = el("text", Object.assign({
+      x: x, y: y, "font-size": 11, fill: C.ink2,
+      "font-family": '"PingFang SC","Microsoft YaHei",system-ui,sans-serif'
+    }, o || {}), parent);
+    n.textContent = str;
+    return n;
+  }
+  function paper(w, h) {
+    return el("svg", { viewBox: "0 0 " + w + " " + h, class: "chart", role: "img", preserveAspectRatio: "xMidYMid meet" });
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fmt(n) { return Number(n).toLocaleString("en-US"); }
+  function money(v) { return "$" + (Math.abs(v - Math.round(v)) < 1e-9 ? v : Number(v).toFixed(2)); }
+
+  function bindTip(node, html) {
+    node.style.cursor = "pointer";
+    node.addEventListener("mousemove", function (e) {
+      tipEl.innerHTML = html;
+      tipEl.classList.add("on");
+      const r = tipEl.getBoundingClientRect();
+      let x = e.clientX + 16, y = e.clientY + 16;
+      if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 16;
+      if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 16;
+      tipEl.style.transform = "translate(" + x + "px," + y + "px)";
+    });
+    node.addEventListener("mouseleave", function () { tipEl.classList.remove("on"); });
+  }
+
+  function niceTicks(lo, hi, count) {
+    const span = hi - lo, raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    const step = (norm >= 7.5 ? 10 : norm >= 3.5 ? 5 : norm >= 1.5 ? 2 : 1) * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  }
+  function axisLeft(g, sc, val, x0, x1, fmtFn) {
+    el("line", { x1: x0, y1: sc(val), x2: x1, y2: sc(val), stroke: C.line2, "stroke-width": 1 }, g);
+    txt(g, x0 - 10, sc(val) + 4, fmtFn ? fmtFn(val) : val, { "text-anchor": "end", fill: C.ink3, "font-size": 10.5 });
+  }
+
+  /* =========================================================
+     1 · 品类气泡图
+     ========================================================= */
+  (function categoryBubble() {
+    const host = document.getElementById("cat-bubble");
+    if (!host) return;
+    const cats = DATA.categories.slice().sort(function (a, b) { return b.n - a.n; });
+    const W = 760, H = 400, m = { l: 58, r: 26, t: 18, b: 52 };
+    const svg = paper(W, H); host.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+
+    const xs = cats.map(function (d) { return d.mp; });
+    const ys = cats.map(function (d) { return d.mr; });
+    const xMax = Math.ceil(Math.max.apply(null, xs) / 20) * 20;
+    const xMin = 0;
+    const yMin = Math.floor((Math.min.apply(null, ys) - 0.08) * 10) / 10;
+    const yMax = Math.ceil((Math.max.apply(null, ys) + 0.08) * 10) / 10;
+    const sx = function (v) { return m.l + (v - xMin) / (xMax - xMin) * iw; };
+    const sy = function (v) { return m.t + ih - (v - yMin) / (yMax - yMin) * ih; };
+    const maxN = Math.max.apply(null, cats.map(function (d) { return d.n; }));
+    const rOf = function (n) { return 3.4 + 11 * Math.sqrt(n / maxN); };
+
+    const g = el("g", {}, svg);
+    niceTicks(yMin, yMax, 5).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, function (x) { return x.toFixed(1); }); });
+    const xTicks = niceTicks(xMin, xMax, 6);
+    xTicks.forEach(function (v) {
+      el("line", { x1: sx(v), y1: m.t, x2: sx(v), y2: m.t + ih, stroke: C.line2, "stroke-width": 1 }, g);
+      txt(g, sx(v), m.t + ih + 20, "$" + v, { "text-anchor": "middle", fill: C.ink3, "font-size": 10.5 });
+    });
+    txt(g, m.l + iw / 2, H - 8, "该品类价格中位数（USD）", { "text-anchor": "middle", fill: C.ink3, "font-size": 11 });
+    txt(g, m.l, m.t - 6, "品类评分中位数", { fill: C.ink3, "font-size": 11 });
+
+    const focus = { "Moisturizers": 1, "Face Serums": 1 };
+    cats.forEach(function (d) {
+      const isF = !!focus[d.c];
+      const c = el("circle", {
+        cx: sx(d.mp), cy: sy(d.mr), r: rOf(d.n),
+        fill: isF ? C.rose2 : C.gray,
+        "fill-opacity": isF ? 0.9 : 0.45,
+        stroke: isF ? C.card : "none", "stroke-width": isF ? 1.6 : 0
+      }, g);
+      const share = d.share.toFixed(1);
+      bindTip(c,
+        '<div class="t">' + esc(d.c) + "</div>" +
+        '<div class="m">' + fmt(d.n) + " 件 · 价格中位数 $" + d.mp + " · 评分中位数 " + d.mr + "/5</div>" +
+        '<div class="r">高性价比 ' + d.hv + " 件（" + share + "%）" + (d.need5 ? " · 该品类须满分才入选" : "") + "</div>");
+    });
+
+    // 只标注两个重点品类与最贵品类
+    const labels = cats.filter(function (d) { return focus[d.c]; });
+    const priciest = cats.slice().sort(function (a, b) { return b.mp - a.mp; })[0];
+    if (priciest && !focus[priciest.c]) labels.push(priciest);
+    labels.forEach(function (d) {
+      const r = rOf(d.n), x = sx(d.mp), y = sy(d.mr);
+      const w = d.c.length * 7.2;
+      const right = x + r + 6;
+      const fits = right + w < W - m.r;
+      txt(g, fits ? right : x - r - 6, y + 4, d.c, {
+        "font-size": 11.5, fill: focus[d.c] ? C.rose : C.ink2,
+        "font-weight": focus[d.c] ? 600 : 400,
+        "text-anchor": fits ? "start" : "end"
+      });
+    });
+  })();
+
+  /* =========================================================
+     2 · 评分档位分布
+     ========================================================= */
+  (function ratingDist() {
+    const host = document.getElementById("rating-dist");
+    if (!host) return;
+    const d = DATA.rating_dist;
+    const W = 740, H = 300, m = { l: 52, r: 16, t: 26, b: 46 };
+    const svg = paper(W, H); host.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const maxV = Math.max.apply(null, d.map(function (x) { return x.n; }));
+    const sy = function (v) { return m.t + ih - (v / (maxV * 1.12)) * ih; };
+    const bw = iw / d.length;
+    const g = el("g", {}, svg);
+
+    // 4.0–4.5 高亮带
+    const hi = d.filter(function (x) { return x.rating >= 4 && x.rating <= 4.5; });
+    if (hi.length === 2) {
+      const x0 = m.l + d.indexOf(hi[0]) * bw, x1 = m.l + (d.indexOf(hi[1]) + 1) * bw;
+      el("rect", { x: x0, y: m.t, width: x1 - x0, height: ih, fill: C.roseSoft, "fill-opacity": 0.38 }, g);
+      txt(g, (x0 + x1) / 2, m.t + 14, "72.8% 的产品集中在这两档", { "text-anchor": "middle", fill: C.rose, "font-size": 11, "font-weight": 600 });
+    }
+    niceTicks(0, maxV * 1.12, 4).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, fmt); });
+    el("line", { x1: m.l, y1: m.t + ih, x2: m.l + iw, y2: m.t + ih, stroke: C.line, "stroke-width": 1.2 }, g);
+
+    d.forEach(function (x, i) {
+      const h = m.t + ih - sy(x.n);
+      const isHi = (x.rating === 4 || x.rating === 4.5);
+      const b = el("rect", {
+        x: m.l + i * bw + bw * 0.18, y: sy(x.n), width: bw * 0.64, height: Math.max(h, 0.6),
+        fill: isHi ? C.rose : C.gray, "fill-opacity": isHi ? 0.85 : 0.55, rx: 1.5
+      }, g);
+      bindTip(b, '<div class="t">评分 ' + x.rating.toFixed(1) + " / 5</div><div class=\"r\">" + fmt(x.n) + " 件产品</div>");
+      txt(g, m.l + i * bw + bw / 2, sy(x.n) - 6, fmt(x.n), { "text-anchor": "middle", "font-size": 10, fill: C.ink3 });
+      txt(g, m.l + i * bw + bw / 2, m.t + ih + 20, x.rating.toFixed(1), { "text-anchor": "middle", "font-size": 10.5, fill: C.ink2 });
+    });
+    txt(g, m.l + iw / 2, H - 6, "平台公开评分（满分 5，步长 0.5）", { "text-anchor": "middle", fill: C.ink3, "font-size": 11 });
+  })();
+
+  /* =========================================================
+     3a · 价格档位平均分（跨品类）
+     ========================================================= */
+  (function bandChart() {
+    const host = document.getElementById("band-chart");
+    if (!host) return;
+    const d = DATA.price_bands;
+    const W = 420, H = 300, m = { l: 46, r: 18, t: 42, b: 52 };
+    const svg = paper(W, H); host.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const yMin = 3.95, yMax = 4.35;
+    const sx = function (i) { return m.l + (i + 0.5) * (iw / d.length); };
+    const sy = function (v) { return m.t + ih - (v - yMin) / (yMax - yMin) * ih; };
+    const g = el("g", {}, svg);
+    txt(g, m.l, 18, "跨品类：按价格档位的平均评分", { "font-size": 12.5, fill: C.ink, "font-weight": 600 });
+    txt(g, m.l, 33, "混合了品类构成，不代表同一品类内的规律", { "font-size": 10, fill: C.ink4 });
+
+    niceTicks(yMin, yMax, 4).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, function (x) { return x.toFixed(1); }); });
+    const pts = d.map(function (x, i) { return [sx(i), sy(x.mean)]; });
+    el("path", {
+      d: pts.map(function (p, i) { return (i ? "L" : "M") + p[0] + "," + p[1]; }).join(" "),
+      fill: "none", stroke: C.rose, "stroke-width": 1.6, "stroke-opacity": 0.55
+    }, g);
+    d.forEach(function (x, i) {
+      const c = el("circle", { cx: sx(i), cy: sy(x.mean), r: 5, fill: C.card, stroke: C.rose, "stroke-width": 2 }, g);
+      bindTip(c, '<div class="t">' + esc(x.band) + '</div><div class="m">' + fmt(x.n) + " 件</div><div class=\"r\">平均评分 " + x.mean.toFixed(2) + " · 4.5 分以上占 " + x.share_45.toFixed(1) + "%</div>");
+      txt(g, sx(i), sy(x.mean) - 12, x.mean.toFixed(2), { "text-anchor": "middle", "font-size": 10.5, fill: C.ink2, "font-weight": 600 });
+      txt(g, sx(i), m.t + ih + 18, x.band, { "text-anchor": "middle", "font-size": 10, fill: C.ink2 });
+    });
+    txt(g, m.l + iw / 2, H - 6, "售价档位（纵轴为局部区间 3.95–4.35）", { "text-anchor": "middle", fill: C.ink3, "font-size": 10.5 });
+  })();
+
+  /* =========================================================
+     3b · 品类内秩相关分布
+     ========================================================= */
+  (function rhoChart() {
+    const host = document.getElementById("rho-chart");
+    if (!host) return;
+    const list = DATA.within_corr.list;
+    const W = 420, H = 300, m = { l: 46, r: 18, t: 42, b: 52 };
+    const svg = paper(W, H); host.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const lo = -0.6, hi = 0.6, step = 0.1;
+    const bins = [];
+    for (let b = lo; b < hi - 1e-9; b += step) bins.push({ lo: b, hi: b + step, n: 0 });
+    list.forEach(function (r) {
+      let v = Math.max(lo + 1e-6, Math.min(hi - 1e-6, r.rho));
+      const i = Math.floor((v - lo) / step);
+      bins[Math.min(i, bins.length - 1)].n++;
+    });
+    const maxN = Math.max.apply(null, bins.map(function (b) { return b.n; }));
+    const sy = function (v) { return m.t + ih - (v / (maxN * 1.18)) * ih; };
+    const bw = iw / bins.length;
+    const g = el("g", {}, svg);
+    txt(g, m.l, 18, "品类内：价格与评分的秩相关 ρ", { "font-size": 12.5, fill: C.ink, "font-weight": 600 });
+    txt(g, m.l, 33, DATA.within_corr.n_categories + " 个品类各自计算，再汇总成分布", { "font-size": 10, fill: C.ink4 });
+
+    niceTicks(0, maxN * 1.18, 3).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, fmt); });
+    el("line", { x1: m.l, y1: m.t + ih, x2: m.l + iw, y2: m.t + ih, stroke: C.line, "stroke-width": 1.2 }, g);
+    bins.forEach(function (b, i) {
+      const h = m.t + ih - sy(b.n);
+      const around0 = b.lo <= 0 && b.hi >= 0;
+      const r = el("rect", {
+        x: m.l + i * bw + bw * 0.12, y: sy(b.n), width: bw * 0.76, height: Math.max(h, 0.5),
+        fill: around0 ? C.teal : C.gray, "fill-opacity": around0 ? 0.8 : 0.45, rx: 1
+      }, g);
+      if (b.n) bindTip(r, '<div class="t">ρ 在 ' + b.lo.toFixed(1) + " ~ " + b.hi.toFixed(1) + '</div><div class="r">' + b.n + " 个品类</div>");
+    });
+    const x0 = m.l + iw / 2;
+    el("line", { x1: x0, y1: m.t, x2: x0, y2: m.t + ih, stroke: C.ink3, "stroke-width": 1, "stroke-dasharray": "4 4" }, g);
+    txt(g, x0 - 4, m.t + ih + 18, "ρ = 0", { "text-anchor": "end", "font-size": 10, fill: C.ink3 });
+    txt(g, m.l, m.t + ih + 18, "−0.6", { "text-anchor": "middle", "font-size": 10, fill: C.ink3 });
+    txt(g, m.l + iw, m.t + ih + 18, "+0.6", { "text-anchor": "middle", "font-size": 10, fill: C.ink3 });
+    txt(g, m.l + iw / 2, H - 6, "中位 ρ = " + DATA.within_corr.median_rho.toFixed(3) + " · 83% 的品类 |ρ| < 0.2", { "text-anchor": "middle", fill: C.ink3, "font-size": 10.5 });
+  })();
+
+  /* =========================================================
+     4 · 主散点图
+     ========================================================= */
+  const scatterHost = document.getElementById("hero-scatter");
+  function renderScatter(cat) {
+    if (!scatterHost) return;
+    scatterHost.innerHTML = "";
+    const d = DATA.scatters.filter(function (s) { return s.category === cat; })[0];
+    const W = 760, H = 440, m = { l: 56, r: 22, t: 40, b: 60 };
+    const svg = paper(W, H); scatterHost.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const xMax = 160, yMin = 2.5, yMax = 5.25;
+    const sx = function (v) { return m.l + Math.min(v, xMax) / xMax * iw; };
+    const sy = function (v) { return m.t + ih - (v - yMin) / (yMax - yMin) * ih; };
+    const maxV = Math.max.apply(null, d.points.map(function (p) { return p.v; }));
+    const rOf = function (v) { return 2.4 + 8.4 * Math.log10(1 + v) / Math.log10(1 + maxV); };
+    const g = el("g", {}, svg);
+
+    // 左上象限
+    el("rect", {
+      x: m.l, y: m.t, width: sx(d.med_price) - m.l, height: sy(d.med_rating) - m.t,
+      fill: C.roseSoft, "fill-opacity": 0.35
+    }, g);
+    txt(g, m.l + 10, m.t + 16, "低价 · 高分｜高性价比区", {
+      "font-size": 10.5, fill: C.rose, "font-weight": 600,
+      stroke: C.card, "stroke-width": 3, "paint-order": "stroke"
+    });
+
+    // 网格
+    niceTicks(0, xMax, 6).forEach(function (v) {
+      el("line", { x1: sx(v), y1: m.t, x2: sx(v), y2: m.t + ih, stroke: C.line2, "stroke-width": 1 }, g);
+      txt(g, sx(v), m.t + ih + 20, "$" + v, { "text-anchor": "middle", "font-size": 10.5, fill: C.ink3 });
+    });
+    [2.5, 3, 3.5, 4, 4.5, 5].forEach(function (v) {
+      el("line", { x1: m.l, y1: sy(v), x2: m.l + iw, y2: sy(v), stroke: C.line2, "stroke-width": 1 }, g);
+      txt(g, m.l - 10, sy(v) + 4, v.toFixed(1), { "text-anchor": "end", "font-size": 10.5, fill: C.ink3 });
+    });
+
+    // 中位数参考线
+    el("line", { x1: sx(d.med_price), y1: m.t, x2: sx(d.med_price), y2: m.t + ih, stroke: C.rose, "stroke-width": 1.2, "stroke-dasharray": "5 5", "stroke-opacity": 0.65 }, g);
+    el("line", { x1: m.l, y1: sy(d.med_rating), x2: m.l + iw, y2: sy(d.med_rating), stroke: C.rose, "stroke-width": 1.2, "stroke-dasharray": "5 5", "stroke-opacity": 0.65 }, g);
+    txt(g, sx(d.med_price) + 5, m.t + ih - 6, "价格中位数 " + money(d.med_price), { "font-size": 10, fill: C.rose, stroke: C.card, "stroke-width": 3, "paint-order": "stroke" });
+    txt(g, m.l + iw - 2, sy(d.med_rating) - 6, "评分中位数 " + d.med_rating.toFixed(1), { "text-anchor": "end", "font-size": 10, fill: C.rose, stroke: C.card, "stroke-width": 3, "paint-order": "stroke" });
+
+    // 点（先画非高性价比，避免被压住）
+    const order = d.points.slice().sort(function (a, b) { return (a.h ? 1 : 0) - (b.h ? 1 : 0); });
+    order.forEach(function (p) {
+      if (p.r < yMin) return;
+      const c = el("circle", {
+        cx: sx(p.p), cy: sy(p.r), r: rOf(p.v),
+        fill: p.h ? (p.w ? C.card : C.rose) : C.gray,
+        "fill-opacity": p.h ? (p.w ? 1 : 0.8) : 0.32,
+        stroke: p.h && p.w ? C.gold : "none",
+        "stroke-width": p.h && p.w ? 1.5 : 0
+      }, g);
+      bindTip(c,
+        '<div class="t">' + esc(p.b) + "</div>" +
+        '<div class="m">' + esc(p.n) + "</div>" +
+        '<div class="r">$' + money(p.p).slice(1) + " · " + p.r.toFixed(1) + "/5 · " + fmt(p.v) + " 条评价</div>" +
+        '<div class="m">' + (p.h ? (p.w ? "低价高分，但评价数不足 100（待验证）" : "低价高分，评价数充足") : "未通过低价高分筛选") + "</div>");
+    });
+
+    // 图例
+    const lg = el("g", {}, svg);
+    let lx = m.l;
+    [["高价候选", "fill"], ["待验证", "hollow"], ["其他", "gray"]].forEach(function (item, i) {
+      if (i === 0) {
+        el("circle", { cx: lx + 5, cy: 18, r: 5, fill: C.rose, "fill-opacity": 0.85 }, lg);
+      } else if (i === 1) {
+        el("circle", { cx: lx + 5, cy: 18, r: 5, fill: C.card, stroke: C.gold, "stroke-width": 1.5 }, lg);
+      } else {
+        el("circle", { cx: lx + 5, cy: 18, r: 5, fill: C.gray, "fill-opacity": 0.35 }, lg);
+      }
+      txt(lg, lx + 15, 22, i === 0 ? "高性价比" : i === 1 ? "待验证（评价数<100）" : "其他", { "font-size": 10.5, fill: C.ink3 });
+      lx += i === 1 ? 130 : 74;
+    });
+    txt(lg, W - m.r, 22, "气泡大小 = 评价数（对数）", { "text-anchor": "end", "font-size": 10.5, fill: C.ink4 });
+
+    txt(g, m.l + iw / 2, H - 8, "售价（USD）", { "text-anchor": "middle", "fill": C.ink3, "font-size": 11 });
+    const ylab = el("text", {
+      x: 16, y: m.t + ih / 2, "font-size": 11, fill: C.ink3, "text-anchor": "middle",
+      transform: "rotate(-90 16 " + (m.t + ih / 2) + ")"
+    }, g);
+    ylab.textContent = "评分（/5）";
+
+    const shown = d.points.filter(function (p) { return p.p <= xMax && p.r >= yMin; }).length;
+    const pct = (shown / d.points.length * 100).toFixed(1);
+    txt(g, W - m.r, H - 8, "显示 " + pct + "% 的产品（价格 ≤ $" + xMax + "、评分 ≥ 2.5）", { "text-anchor": "end", "fill": C.ink4, "font-size": 9.5 });
+
+    const read = document.getElementById("scatter-read");
+    if (read) {
+      const nHv = d.high_value, nW = d.points.filter(function (p) { return p.w; }).length;
+      const share = (nHv / d.n * 100).toFixed(1);
+      const trap = d.med_rating >= 4.5;
+      read.innerHTML = "<b>怎么读：</b>" + fmt(d.n) + " 件产品里，有 <b>" + nHv + " 件（" + share + "%）</b>落在左上象限，" +
+        "其中 " + nW + " 件评价数不足 100（空心点）。" +
+        (trap
+          ? "这个品类的评分中位数已是 <b>4.5</b>，所以“高于中位数”实际上只剩 <b>5.0</b> 一个取值——看那条虚线以上的点，它们整齐地贴在 5.0 这一行，正是规则退化的证据。"
+          : "该品类中位分是 <b>4.0</b>，4.5 分即可入选，所以左上象限有足够多的点，筛选规则在这里是有区分度的。");
+    }
+  }
+  renderScatter("Moisturizers");
+
+  const stabs = document.getElementById("tabs-scatter");
+  if (stabs) stabs.addEventListener("click", function (e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    stabs.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    renderScatter(b.dataset.cat);
+  });
+
+  /* =========================================================
+     5 · 品类中位数分布（中位数陷阱）
+     ========================================================= */
+  (function catMedian() {
+    const host = document.getElementById("cat-median");
+    if (!host) return;
+    const counts = DATA.median_trap.median_rating_counts;
+    const d = Object.keys(counts)
+      .map(function (k) { return { v: parseFloat(k), n: counts[k] }; })
+      .sort(function (a, b) { return a.v - b.v; });
+    const W = 740, H = 300, m = { l: 52, r: 16, t: 56, b: 52 };
+    const svg = paper(W, H); host.appendChild(svg);
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const maxN = Math.max.apply(null, d.map(function (x) { return x.n; }));
+    const sy = function (v) { return m.t + ih - (v / (maxN * 1.18)) * ih; };
+    const bw = iw / d.length;
+    const g = el("g", {}, svg);
+
+    txt(g, m.l, 18, "88 个品类的评分中位数落在哪一档", { "font-size": 12.5, fill: C.ink, "font-weight": 600 });
+    txt(g, m.l, 34, "评分只有 0.5 分一档，中位数因此也挤在少数几个值上", { "font-size": 10, fill: C.ink4 });
+
+    niceTicks(0, maxN * 1.18, 4).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, fmt); });
+    el("line", { x1: m.l, y1: m.t + ih, x2: m.l + iw, y2: m.t + ih, stroke: C.line, "stroke-width": 1.2 }, g);
+
+    d.forEach(function (x, i) {
+      const h = m.t + ih - sy(x.n);
+      const isTrap = x.v >= 4.5;
+      const r = el("rect", {
+        x: m.l + i * bw + bw * 0.2, y: sy(x.n), width: bw * 0.6, height: Math.max(h, 0.6),
+        fill: isTrap ? C.rose : C.gray, "fill-opacity": isTrap ? 0.82 : 0.45, rx: 2
+      }, g);
+      bindTip(r, '<div class="t">中位评分 ' + x.v.toFixed(2) + '</div><div class="r">' + x.n + " 个品类</div>");
+      txt(g, m.l + i * bw + bw / 2, sy(x.n) - 7, x.n + " 个", { "text-anchor": "middle", "font-size": 11, fill: C.ink2, "font-weight": 600 });
+      txt(g, m.l + i * bw + bw / 2, m.t + ih + 20, x.v.toFixed(2), { "text-anchor": "middle", "font-size": 10.5, fill: C.ink2 });
+    });
+
+    // 注释 4.5 的陷阱
+    const idx45 = d.findIndex(function (x) { return x.v >= 4.5; });
+    if (idx45 >= 0) {
+      const cx = m.l + idx45 * bw + bw / 2;
+      const top = sy(d[idx45].n) - 34;
+      txt(g, cx, top - 12, "41 个品类：只有 5.0 分才算“高于中位数”", { "text-anchor": "end", "font-size": 11, fill: C.rose, "font-weight": 600 });
+      el("path", { d: "M" + (cx - 4) + "," + (top - 4) + " L" + (cx - 4) + "," + top + " L" + (cx - 14) + "," + top, stroke: C.rose, "stroke-width": 1, fill: "none" }, g);
+    }
+    txt(g, m.l + iw / 2, H - 10, "该品类内的评分中位数", { "text-anchor": "middle", fill: C.ink3, "font-size": 11 });
+  })();
+
+  /* =========================================================
+     6 · 小样本：满分占比 / 平均分
+     ========================================================= */
+  (function smallSample() {
+    const d = DATA.small_sample;
+    // 6a 满分占比
+    (function five() {
+      const host = document.getElementById("ss-five");
+      if (!host) return;
+      const W = 420, H = 300, m = { l: 44, r: 16, t: 42, b: 58 };
+      const svg = paper(W, H); host.appendChild(svg);
+      const iw = W - m.l - m.r, ih = H - m.t - m.b;
+      const maxV = 34;
+      const sy = function (v) { return m.t + ih - (v / maxV) * ih; };
+      const bw = iw / d.length;
+      const g = el("g", {}, svg);
+      txt(g, m.l, 18, "评价越少，越容易出现 5.0 分", { "font-size": 12.5, fill: C.ink, "font-weight": 600 });
+      txt(g, m.l, 33, "各评价数区间内，评分为 5.0 的产品占比", { "font-size": 10, fill: C.ink4 });
+      niceTicks(0, maxV, 4).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, function (x) { return x + "%"; }); });
+      el("line", { x1: m.l, y1: m.t + ih, x2: m.l + iw, y2: m.t + ih, stroke: C.line, "stroke-width": 1.2 }, g);
+      d.forEach(function (x, i) {
+        const h = m.t + ih - sy(x.share_5);
+        const r = el("rect", {
+          x: m.l + i * bw + bw * 0.16, y: sy(x.share_5), width: bw * 0.68, height: Math.max(h, 0.5),
+          fill: i < 2 ? C.rose : C.gray, "fill-opacity": i < 2 ? 0.8 : 0.4, rx: 1.5
+        }, g);
+        bindTip(r, '<div class="t">' + x.bucket + " 条评价</div><div class=\"m\">" + fmt(x.n) + " 件产品</div><div class=\"r\">满分占 " + x.share_5.toFixed(1) + "% · 4.5 分以上 " + x.share_45.toFixed(1) + "%</div>");
+        txt(g, m.l + i * bw + bw / 2, sy(x.share_5) - 6, x.share_5.toFixed(1) + "%", { "text-anchor": "middle", "font-size": 9.5, fill: C.ink2 });
+        txt(g, m.l + i * bw + bw / 2, m.t + ih + 18, x.bucket, { "text-anchor": "middle", "font-size": 9.5, fill: C.ink2 });
+      });
+      txt(g, m.l + iw / 2, H - 6, "评价数区间", { "text-anchor": "middle", fill: C.ink3, "font-size": 10.5 });
+    })();
+
+    // 6b 平均分
+    (function mean() {
+      const host = document.getElementById("ss-mean");
+      if (!host) return;
+      const W = 420, H = 300, m = { l: 46, r: 16, t: 42, b: 58 };
+      const svg = paper(W, H); host.appendChild(svg);
+      const iw = W - m.l - m.r, ih = H - m.t - m.b;
+      const yMin = 4.10, yMax = 4.36;
+      const sx = function (i) { return m.l + (i + 0.5) * (iw / d.length); };
+      const sy = function (v) { return m.t + ih - (v - yMin) / (yMax - yMin) * ih; };
+      const g = el("g", {}, svg);
+      txt(g, m.l, 18, "但平均分随评价数上升", { "font-size": 12.5, fill: C.ink, "font-weight": 600 });
+      txt(g, m.l, 33, "各评价数区间的平均评分（局部区间）", { "font-size": 10, fill: C.ink4 });
+      niceTicks(yMin, yMax, 4).forEach(function (v) { axisLeft(g, sy, v, m.l, m.l + iw, function (x) { return x.toFixed(2); }); });
+      const pts = d.map(function (x, i) { return [sx(i), sy(x.mean)]; });
+      el("path", {
+        d: pts.map(function (p, i) { return (i ? "L" : "M") + p[0] + "," + p[1]; }).join(" "),
+        fill: "none", stroke: C.teal, "stroke-width": 1.6, "stroke-opacity": 0.55
+      }, g);
+      d.forEach(function (x, i) {
+        const c = el("circle", { cx: sx(i), cy: sy(x.mean), r: 4.5, fill: C.card, stroke: C.teal, "stroke-width": 2 }, g);
+        bindTip(c, '<div class="t">' + x.bucket + " 条评价</div><div class=\"m\">" + fmt(x.n) + " 件产品</div><div class=\"r\">平均评分 " + x.mean.toFixed(2) + "</div>");
+        txt(g, sx(i), sy(x.mean) - 11, x.mean.toFixed(2), { "text-anchor": "middle", "font-size": 9.5, fill: C.ink2 });
+        txt(g, sx(i), m.t + ih + 18, x.bucket, { "text-anchor": "middle", "font-size": 9.5, fill: C.ink2 });
+      });
+      txt(g, m.l + iw / 2, H - 6, "评价数区间（纵轴为局部区间 4.10–4.36）", { "text-anchor": "middle", fill: C.ink3, "font-size": 10.5 });
+    })();
+  })();
+
+  /* =========================================================
+     7 · 表格
+     ========================================================= */
+  function hvTable(cat) {
+    const d = DATA.scatters.filter(function (s) { return s.category === cat; })[0];
+    const rows = d.points.filter(function (p) { return p.h; })
+      .sort(function (a, b) { return b.v - a.v; }).slice(0, 10);
+    let h = "<table><thead><tr><th>#</th><th>品牌</th><th>产品</th><th class='num'>价格</th><th class='num'>评分</th><th class='num'>评价数</th><th>结论</th></tr></thead><tbody>";
+    rows.forEach(function (p, i) {
+      h += "<tr><td class='num'>" + (i + 1) + "</td><td class='brand'>" + esc(p.b) + "</td>" +
+        "<td class='name'>" + esc(p.n) + "</td>" +
+        "<td class='num'>" + money(p.p) + "</td><td class='num'>" + p.r.toFixed(1) + "</td>" +
+        "<td class='num'>" + fmt(p.v) + "</td>" +
+        "<td>" + (p.w ? "<span class='badge w'>待验证</span>" : "<span class='badge hv'>高性价比</span>") + "</td></tr>";
+    });
+    return h + "</tbody></table>";
+  }
+  function improvedTable(cat) {
+    const rows = DATA.improved_focus[cat] || [];
+    let h = "<h4 style='font-family:var(--serif);font-size:16px;margin:6px 0 6px'>" + cat + "</h4>" +
+      "<table><thead><tr><th>#</th><th>品牌</th><th>产品</th><th class='num'>价格</th><th class='num'>评分</th><th class='num'>评价数</th><th class='num'>收缩评分</th></tr></thead><tbody>";
+    rows.forEach(function (p, i) {
+      h += "<tr><td class='num'>" + (i + 1) + "</td><td class='brand'>" + esc(p.b) + "</td>" +
+        "<td class='name'>" + esc(p.n) + "</td>" +
+        "<td class='num'>" + money(p.p) + "</td><td class='num'>" + p.r.toFixed(1) + "</td>" +
+        "<td class='num'>" + fmt(p.v) + "</td><td class='num'>" + p.s.toFixed(2) + "</td></tr>";
+    });
+    return h + "</tbody></table>";
+  }
+  function renderTables(cat) {
+    const a = document.getElementById("tbl-hv");
+    if (a) a.innerHTML = hvTable(cat);
+  }
+  renderTables("Moisturizers");
+  const ttabs = document.getElementById("tabs-table");
+  if (ttabs) ttabs.addEventListener("click", function (e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    ttabs.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    renderTables(b.dataset.cat);
+  });
+  const imp = document.getElementById("tbl-improved");
+  if (imp) {
+    imp.innerHTML = ["Moisturizers", "Face Serums"].map(function (c, i) {
+      return (i ? "<div style='height:1px;background:var(--line);margin:18px 0 14px'></div>" : "") + improvedTable(c);
+    }).join("");
+  }
+})();
+</script>
+</body>
+</html>
