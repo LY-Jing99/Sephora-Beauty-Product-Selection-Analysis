@@ -1,9 +1,9 @@
 # Sephora Beauty Product Selection Analysis
 数据集来自kaggle，是Sephora 2020 年 4 月的商品快照，9,168 条记录，有评分、价格、评价数。我设定自己是选品分析，要回答两个问题：同品类里贵的是不是更好？低价高分的是不是被低估？数据是商品级的，没有用户也没有时间，所以只能做截面比较，做不了 AB 和 RFM。
+## 分析成果
+网页1：https://ly-jing99.github.io/Sephora-Beauty-Product-Selection-Analysis/sephora-dashboard
 
-仪表盘网页1：https://ly-jing99.github.io/Sephora-Beauty-Product-Selection-Analysis/sephora-dashboard
-
-仪表盘网页2：https://ly-jing99.github.io/Sephora-Beauty-Product-Selection-Analysis/sephora-dashboard-plotly
+网页2：https://ly-jing99.github.io/Sephora-Beauty-Product-Selection-Analysis/sephora-dashboard-plotly
 ## 一、场景：这个项目发生在什么业务里
 
 ### 1.1 平台与数据
